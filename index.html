@@ -1,0 +1,3341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>日影計算ツール（検討用）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Yu Gothic UI", "Meiryo", sans-serif; font-size: 13px; }
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #cvwrap { flex: 1; position: relative; min-width: 0; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #staleBanner { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #fff3cd; border: 1px solid #ffc107; color: #7a5c00; padding: 4px 12px; border-radius: 4px; display: none; pointer-events: none; font-size: 12px; }
+  #view3d { position: absolute; right: 8px; bottom: 8px; width: 28%; height: 31%; min-width: 168px; min-height: 132px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); background: #fff; border: 1px solid #90a4ae; border-radius: 6px; box-shadow: 0 2px 12px rgba(0,0,0,.28); overflow: hidden; display: none; resize: both; }
+  #cv3 { width: 100%; height: 100%; display: block; cursor: grab; }
+  #v3hint { position: absolute; left: 8px; bottom: 5px; color: #78909c; font-size: 11px; pointer-events: none; }
+  #v3head { position: absolute; left: 0; top: 0; right: 30px; height: 26px; cursor: move; }
+  #v3title { position: absolute; left: 8px; top: 5px; color: #455a64; font-size: 11px; font-weight: bold; pointer-events: none; }
+  #v3close { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border: none; background: transparent; color: #78909c; font-size: 16px; line-height: 1; cursor: pointer; border-radius: 4px; }
+  #v3close:hover { background: #eceff1; color: #37474f; }
+  #sidebar { width: 302px; background: #f4f6f8; border-right: 1px solid #cfd8dc; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  #brand { font-weight: bold; color: #263238; font-size: 14px; padding: 2px 2px 0; }
+  #brand span { font-weight: normal; color: #90a4ae; font-size: 11px; margin-left: 6px; }
+  #sidebar details { background: #fff; border: 1px solid #dde3e8; border-radius: 6px; padding: 0 8px 6px; flex-shrink: 0; }
+  #sidebar summary { cursor: pointer; font-size: 12px; font-weight: bold; color: #37474f; padding: 6px 0; user-select: none; }
+  .btngrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 4px; }
+  .btngrid button { padding: 6px 4px; border: 1px solid #b0bec5; background: #fff; color: #37474f; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .btngrid button:hover { background: #eceff1; }
+  .btngrid button.active { background: #0288d1; border-color: #0277bd; color: #fff; }
+  #btnCalc { width: 100%; background: #2e7d32; border: 1px solid #1b5e20; color: #fff; font-weight: bold; font-size: 13px; padding: 8px; border-radius: 6px; cursor: pointer; flex-shrink: 0; }
+  #btnCalc:hover { background: #388e3c; }
+  #btnCalc:disabled { opacity: .6; }
+  #propPop { position: absolute; display: none; width: 302px; max-height: 72%; background: #fff; border: 1px solid #90a4ae; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.28); z-index: 20; overflow: hidden; flex-direction: column; }
+  #propPopHead { display: flex; justify-content: space-between; align-items: center; background: #37474f; color: #fff; padding: 5px 10px; cursor: move; font-size: 12px; user-select: none; }
+  #propPopClose { background: none; border: none; color: #fff; font-size: 16px; cursor: pointer; line-height: 1; }
+  #propPanel { padding: 8px; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .row label { flex: 0 0 110px; color: #333; }
+  .row input[type=number], .row input[type=text], .row select { flex: 1; min-width: 0; padding: 3px 5px; border: 1px solid #bbb; border-radius: 3px; }
+  .row input[type=checkbox] { flex: 0 0 auto; }
+  #shapeList { list-style: none; }
+  #shapeList li { padding: 4px 6px; border: 1px solid #ddd; border-radius: 3px; margin: 3px 0; cursor: pointer; background: #fff; display: flex; justify-content: space-between; }
+  #shapeList li.sel { border-color: #0288d1; background: #e1f5fe; }
+  #propPanel table { width: 100%; border-collapse: collapse; }
+  #propPanel td { padding: 1px; }
+  #propPanel input[type=number] { width: 100%; padding: 2px 4px; border: 1px solid #bbb; border-radius: 3px; }
+  #propPanel .vdel { border: none; background: #ffebee; color: #c62828; border-radius: 3px; cursor: pointer; padding: 2px 6px; }
+  #propPanel .eapply { border: none; background: #e8f5e9; color: #2e7d32; border-radius: 3px; cursor: pointer; padding: 2px 6px; }
+  #propPanel button.shpdel { margin-top: 6px; padding: 4px 10px; background: #ffebee; border: 1px solid #ef9a9a; color: #c62828; border-radius: 4px; cursor: pointer; }
+  #resultPanel { font-size: 12px; line-height: 1.7; }
+  #resultPanel .ok { color: #2e7d32; font-weight: bold; }
+  #resultPanel .ng { color: #c62828; font-weight: bold; }
+  #statusbar { display: flex; gap: 20px; padding: 3px 10px; background: #eceff1; border-top: 1px solid #ccc; font-size: 12px; color: #37474f; }
+  #hint { color: #78909c; }
+  .legend { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .legend .sw { width: 24px; height: 0; border-top: 3px solid; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="main">
+    <div id="sidebar">
+      <div id="brand">日影計算ツール（検討用）</div>
+      <button id="btnCalc">計算実行</button>
+      <details open>
+        <summary>入力</summary>
+        <div class="btngrid">
+          <button id="btnSite" title="敷地境界線を多角形で作図">敷地境界線</button>
+          <button id="btnBldg" title="建物を多角形で作図">建物 多角形</button>
+          <button id="btnRect" title="対角2点指定で矩形の建物を挿入">建物 矩形</button>
+          <button id="btnPolyN" title="中心と半径指定で正多角形の建物を挿入">建物 正多角形</button>
+        </div>
+      </details>
+      <details open>
+        <summary>編集</summary>
+        <div class="btngrid">
+          <button id="btnSelect" class="active" title="図形の選択・編集">選択/編集</button>
+          <button id="btnUndo" title="Ctrl+Z">元に戻す</button>
+          <button id="btnCopy" title="選択した建物を基点指定で複写（連続配置可）">複写</button>
+          <button id="btnMove" title="選択した図形を基点指定で移動">移動</button>
+        </div>
+      </details>
+      <details open>
+        <summary>下図</summary>
+        <div class="btngrid">
+          <button id="btnDxf" title="DXFファイルを下図として読み込み">DXF読込</button>
+          <button id="btnDxfClear">クリア</button>
+        </div>
+        <div class="row"><label>図面単位</label>
+          <select id="setUnit"><option value="0.001">mm</option><option value="0.01">cm</option><option value="1">m</option></select></div>
+        <div class="row" id="dxfInfo" style="color:#78909c"></div>
+      </details>
+      <details open>
+        <summary>表示</summary>
+        <div class="btngrid">
+          <button id="btnFit">全体表示</button>
+          <button id="btn3d" title="3Dビューの表示/非表示">3D表示</button>
+        </div>
+        <div class="row"><label>下図表示</label><input type="checkbox" id="setDxfVis" checked></div>
+        <div class="row"><label>オブジェクトスナップ</label><input type="checkbox" id="setSnap" checked title="端点（四角マーカー）・中点（三角マーカー）にスナップ"></div>
+        <div class="row"><label>時刻日影線</label><input type="checkbox" id="setShowHourly" checked></div>
+        <div class="row"><label>　30分日影線</label><input type="checkbox" id="setHalf" checked></div>
+        <div class="row"><label>　時刻日影の塗り</label><input type="checkbox" id="setFill" checked></div>
+        <div class="row"><label>等時間日影線</label><input type="checkbox" id="setShowIso" checked></div>
+        <div class="row"><label>規制超過エリア</label><input type="checkbox" id="setShowNG" checked title="5m/10m規制ラインを超えた部分の赤色塗り潰し"></div>
+      </details>
+      <details open>
+        <summary>計算条件</summary>
+        <div class="row"><label>計算日</label>
+          <select id="setDate" title="太陽赤緯（と均時差）を決める計算日">
+            <option value="spring">春分</option>
+            <option value="summer">夏至</option>
+            <option value="autumn">秋分</option>
+            <option value="winter" selected>冬至</option>
+          </select></div>
+        <div class="row"><label>時刻基準</label>
+          <select id="setTimeBase" title="「中央標準時」は経度差＋均時差で真太陽時に補正して計算します">
+            <option value="solar" selected>真太陽時</option>
+            <option value="standard">中央標準時</option>
+          </select></div>
+        <div class="row"><label>地域プリセット</label>
+          <select id="setPreset">
+            <option value="">（手動入力）</option>
+            <option value="43.062,9-15">札幌</option>
+            <option value="38.269,8-16">仙台</option>
+            <option value="35.690,8-16">東京</option>
+            <option value="35.181,8-16">名古屋</option>
+            <option value="35.012,8-16">京都</option>
+            <option value="34.694,8-16" selected>大阪</option>
+            <option value="34.397,8-16">広島</option>
+            <option value="33.590,8-16">福岡</option>
+            <option value="26.212,8-16">那覇</option>
+          </select></div>
+        <div class="row"><label>緯度 [°]</label><input type="number" id="setLat" value="34.694" step="0.001" disabled title="地域プリセットで（手動入力）を選ぶと入力できます"></div>
+        <div class="row"><label>経度 [°E]</label><input type="number" id="setLon" value="135.502" step="0.001" disabled title="東経。時刻基準が「中央標準時」のときのみ使用（標準子午線135°Eとの差を時刻補正）"></div>
+        <div class="row"><label>真北方向角 [°]</label><input type="number" id="setNorth" value="0" step="0.1" title="図面上の+Y方向から真北が時計回りに振れている角度（東振れ+）"></div>
+        <div class="row"><label>測定面高さ</label>
+          <select id="setHmSel" title="GLからの測定面高さ">
+            <option value="custom">（手動入力）</option>
+            <option value="1.5">1.5m</option>
+            <option value="4" selected>4m</option>
+          </select></div>
+        <div class="row"><label>　高さ [m]</label><input type="number" id="setHm" value="4" step="0.1" min="0" disabled title="「（手動入力）」を選ぶと入力できます"></div>
+        <div class="row"><label>測定時間帯</label>
+          <select id="setRange"><option value="8,16" selected>8時〜16時</option><option value="9,15">9時〜15時（北海道）</option></select></div>
+        <div class="row"><label>規制値</label>
+          <select id="setReg">
+            <option value="">（判定なし）</option>
+            <option value="3,2">3時間 / 2時間</option>
+            <option value="4,2.5" selected>4時間 / 2.5時間</option>
+            <option value="5,3">5時間 / 3時間</option>
+          </select></div>
+        <div class="row"><label>等時間線 [h]</label><input type="text" id="setIso" value="2,2.5,3,4,5"></div>
+        <div class="row"><label>時間刻み [分]</label><input type="number" id="setDt" value="2" min="0.5" step="0.5"></div>
+        <div class="row"><label>グリッド [m]</label><input type="number" id="setPitch" value="1" min="0.1" step="0.1"></div>
+      </details>
+      <details open>
+        <summary>ファイル</summary>
+        <div class="btngrid">
+          <button id="btnNew" style="grid-column:1/-1">新規作成</button>
+          <button id="btnOpen">開く</button>
+          <button id="btnSave">保存</button>
+          <button id="btnPng">PNG出力</button>
+          <button id="btnDxfOut" title="敷地・建物・計算結果をDXFに書き出し">DXF出力</button>
+        </div>
+      </details>
+      <details open>
+        <summary>図形リスト</summary>
+        <ul id="shapeList"></ul>
+      </details>
+      <details open>
+        <summary>判定結果</summary>
+        <div id="resultPanel" style="color:#78909c">未計算</div>
+      </details>
+      <details>
+        <summary>凡例</summary>
+        <div class="legend"><span class="sw" style="border-color:#1565c0"></span>時刻日影線（数字は真太陽時 / 30分線は破線）</div>
+        <div class="legend"><span class="sw" style="border-color:#d32f2f;border-top-style:dashed"></span>みなし敷地境界線（道路緩和）</div>
+        <div class="legend"><span class="sw" style="border-color:#d32f2f;border-top-style:dotted"></span>等時間日影線（点線）</div>
+        <div class="legend"><span class="sw" style="border-color:#d32f2f"></span>規制値の等時間線（実線）</div>
+        <div class="legend"><span class="sw" style="border-color:#43a047;border-top-style:dashed"></span>5mライン</div>
+        <div class="legend"><span class="sw" style="border-color:#8e24aa;border-top-style:dashed"></span>10mライン</div>
+        <div class="legend"><span class="sw" style="border-color:#ef9a9a;border-top-width:8px"></span>規制超過エリア</div>
+      </details>
+      <details>
+        <summary>操作方法</summary>
+        <div style="color:#607d8b; line-height:1.7; font-size:12px">
+          ・作図: クリックで頂点追加 / 始点クリック・ダブルクリック・Enterで閉合 / Escで中止<br>
+          ・矩形: 対角2点クリック / 正多角形: 辺数入力→中心→半径クリック<br>
+          ・CtrlまたはShift押下で水平垂直拘束（直交モード）<br>
+          ・図形をクリックするとプロパティがポップアップ表示（座標・高さ・境界線種別を編集可）<br>
+          ・選択モード: 頂点ドラッグで移動 / 辺ダブルクリックで頂点追加 / 頂点選択+Deleteで頂点削除<br>
+          ・図形ドラッグで全体移動 / <b>Ctrl+ドラッグで建物を複写</b> / Ctrl+Zで元に戻す<br>
+          ・<b>Shift+クリックで建物を複数選択</b>（追加/解除）→ まとめて移動・複写・高さ一括変更・削除<br>
+          ・複写/移動: 図形選択後、基点→配置先をクリック（複写は連続配置可、Escで終了）<br>
+          ・ホイールでズーム / 右・中ドラッグでパン
+        </div>
+      </details>
+    </div>
+    <div id="cvwrap">
+      <canvas id="cv"></canvas>
+      <div id="staleBanner">形状・条件が変更されています。「計算実行」で再計算してください</div>
+      <div id="view3d">
+        <canvas id="cv3"></canvas>
+        <div id="v3head" title="ドラッグで移動"></div>
+        <div id="v3title">3Dビュー</div>
+        <button id="v3close" title="3Dビューを閉じる">×</button>
+        <div id="v3hint">左ドラッグ: 回転 / 中ドラッグ: パン / ホイール: ズーム / 右下隅: サイズ変更</div>
+      </div>
+      <div id="propPop">
+        <div id="propPopHead"><span id="propPopTitle">プロパティ</span><button id="propPopClose" title="閉じる">×</button></div>
+        <div id="propPanel"></div>
+      </div>
+    </div>
+  </div>
+  <div id="statusbar">
+    <span id="sbCoord">X: - , Y: -</span>
+    <span id="sbInfo"></span>
+    <span id="hint"></span>
+  </div>
+</div>
+<input type="file" id="fileDxf" accept=".dxf" hidden>
+<input type="file" id="fileJson" accept=".json" hidden>
+<script>
+"use strict";
+/* =========================================================
+   日影計算ツール（初期ボリューム検討用）
+   - 冬至日・真太陽時ベースの時刻日影図 / 等時間日影図
+   - DXF下図 + 端点スナップ作図、作図後編集
+   ========================================================= */
+
+const RAD = Math.PI / 180;
+const SNAP_PX = 10;      // スナップ半径 (px)
+const HIT_PX = 8;        // 選択許容 (px)
+
+// ---------------- 状態 ----------------
+const view = { cx: 0, cy: 0, scale: 5 }; // world中心, px/m
+const dxf = { segs: [], snapPts: [], midPts: [], name: "", rawScale: 1, skipped: 0 };
+let dxfPath = null; // Path2D cache
+const model = {
+  site: null,              // {pts:[[x,y],...]}
+  buildings: []            // [{pts, height, name}]
+};
+let mode = "select";       // select | drawSite | drawBldg | drawRect | drawPolyN | op
+let opState = null;        // {op:'copy'|'move', targets:['site']|[bldgIdx...], base:[x,y]|null}
+let polyNSides = 6;        // 正多角形の辺数
+let drawPts = [];          // 作図中の頂点
+let selection = null;      // {kind:'site'|'bldg', index, vi} — 主（アクティブ）選択
+let selBldgs = [];         // 複数選択中の建物インデックス配列（単一のときは1要素、敷地選択時は空）
+let hoverSnap = null;      // {pt,type}
+let calc = null;           // 計算結果
+let needRecalc = false;    // 再計算が必要（結果クリア済み）
+let propPopPos = null;     // プロパティポップアップのユーザー指定位置 [left, top]
+let siteEdgeSel = new Set(); // 敷地プロパティ「境界線種別」でチェック中の辺番号（図面ハイライト用）
+const undoStack = [];
+let mouseWorld = [0, 0];
+let curMods = { ctrl: false, shift: false };
+let drag = null;           // {type:'vertex'|'shape'|'pan', ...}
+let bldgCounter = 0;
+let lastHeight = 10;
+
+// ---------------- DOM ----------------
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+
+// ---------------- ユーティリティ ----------------
+function w2s(p) { const r = cv.getBoundingClientRect(); return [(p[0] - view.cx) * view.scale + r.width / 2, r.height / 2 - (p[1] - view.cy) * view.scale]; }
+function s2w(sx, sy) { const r = cv.getBoundingClientRect(); return [(sx - r.width / 2) / view.scale + view.cx, (r.height / 2 - sy) / view.scale + view.cy]; }
+function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+function distPtSeg(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const L2 = dx * dx + dy * dy;
+  if (L2 === 0) return dist(p, a);
+  let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+function pointInPoly(p, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function polyArea(pts) {
+  let a = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1]);
+  return a / 2;
+}
+function ensureCCW(pts) { if (polyArea(pts) < 0) pts.reverse(); return pts; }
+function centroid(pts) {
+  let x = 0, y = 0;
+  for (const p of pts) { x += p[0]; y += p[1]; }
+  return [x / pts.length, y / pts.length];
+}
+function bboxOf(ptsArr) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const pts of ptsArr) for (const p of pts) {
+    if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0];
+    if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1];
+  }
+  return (x0 === Infinity) ? null : { x0, y0, x1, y1 };
+}
+function fmt(v, d = 2) { return (Math.round(v * 10 ** d) / 10 ** d).toFixed(d); }
+// ---- 片流れ屋根（三角形=3頂点・矩形=4頂点の建物のみ）----
+// b.roof = { type:'shed', hiEdge: 高い側の辺番号(頂点i→i+1), lowH: 低い側の高さ[m] }
+// b.height は常に最高高さ（高い側）を保持する
+function roofCapable(b) { return b.pts.length === 3 || b.pts.length === 4; }
+function isShed(b) { return !!(b.roof && b.roof.type === "shed" && roofCapable(b)); }
+// 各頂点の屋根高さ（フラットは全頂点 height）
+function vertexHeights(b) {
+  if (!isShed(b)) return b.pts.map(() => b.height);
+  const n = b.pts.length;
+  const i = ((b.roof.hiEdge % n) + n) % n;
+  const hs = new Array(n).fill(b.roof.lowH);
+  hs[i] = b.height; hs[(i + 1) % n] = b.height;
+  return hs;
+}
+function bldgMinH(b) { return isShed(b) ? Math.min(b.height, b.roof.lowH) : b.height; }
+function bldgBase(b) { return b.base > 0 ? b.base : 0; } // 下端高さ（オーバーハング。0=接地）
+// 建物高さの表示文字列（片流れで高低差があれば「低〜高」の範囲表示）
+function heightLabel(b, off = 0) {
+  return (isShed(b) && b.height - b.roof.lowH > 1e-9)
+    ? `${fmt(bldgMinH(b) - off, 1)}〜${fmt(b.height - off, 1)}m` : `${fmt(b.height - off, 1)}m`;
+}
+// 屋根高さ＋オーバーハング注記（主ラベル用。下端>0のとき「▲下端m」を付す）
+function heightLabelFull(b) {
+  return bldgBase(b) > 0 ? `${heightLabel(b)} ▼${fmt(bldgBase(b), 1)}m` : heightLabel(b);
+}
+// 辺i と辺j が平行か（方向ベクトルの外積sinで判定、約1.1°以内）
+function edgesParallel(pts, i, j) {
+  const n = pts.length;
+  const d1 = [pts[(i + 1) % n][0] - pts[i][0], pts[(i + 1) % n][1] - pts[i][1]];
+  const d2 = [pts[(j + 1) % n][0] - pts[j][0], pts[(j + 1) % n][1] - pts[j][1]];
+  const L1 = Math.hypot(d1[0], d1[1]), L2 = Math.hypot(d2[0], d2[1]);
+  if (L1 < 1e-9 || L2 < 1e-9) return false;
+  return Math.abs(d1[0] * d2[1] - d1[1] * d2[0]) / (L1 * L2) < 0.02;
+}
+// 辺iを高い側とする片流れが「1枚の平面」になるか（三角形は常にOK。四角形は対辺と平行なら平面）
+function shedEdgeOK(b, i) {
+  const n = b.pts.length;
+  if (n === 3) return true;
+  if (n === 4) return edgesParallel(b.pts, i, (i + 2) % 4);
+  return false;
+}
+// 平面になる高い側の辺を1つ返す（なければ-1）
+function firstShedEdge(b) {
+  for (let i = 0; i < b.pts.length; i++) if (shedEdgeOK(b, i)) return i;
+  return -1;
+}
+// 片流れを設定できる形状か（三角形、または対辺が平行な四角形=長方形・正方形・台形・平行四辺形）
+// → 辺番号の表示・プロパティの「屋根形状」欄の表示条件に使用
+function shedCapableShape(b) { return b.pts.length === 3 || (b.pts.length === 4 && firstShedEdge(b) >= 0); }
+// 頂点数・形状の変化後に屋根情報を整える。
+// 3/4頂点: hiEdgeを範囲内へ丸め、平面にならなければ平行な辺へ載せ替え（無ければ破棄）。
+//   autoCreate時は平面になる辺で屋根を新設（元の高さ=低い側）。それ以外(>4): 屋根を破棄
+function normalizeRoof(b, autoCreate) {
+  const n = b.pts.length;
+  if (n === 3 || n === 4) {
+    if (b.roof && b.roof.type === "shed") {
+      b.roof.hiEdge = ((b.roof.hiEdge % n) + n) % n;
+      if (b.roof.lowH > b.height) b.roof.lowH = b.height;
+      if (!shedEdgeOK(b, b.roof.hiEdge)) { // 平面にならない四角形 → 平行な辺があれば載せ替え、無ければ破棄
+        const e = firstShedEdge(b);
+        if (e >= 0) b.roof.hiEdge = e; else { delete b.roof; return "reset"; }
+      }
+    } else if (autoCreate) {
+      const e = firstShedEdge(b);
+      if (e >= 0) b.roof = { type: "shed", hiEdge: e, lowH: b.height }; // 元の多角形の高さを低い側に
+    }
+    return b.roof ? "shed" : "flat";
+  }
+  if (b.roof) { delete b.roof; return "reset"; }
+  return null;
+}
+// 頂点ドラッグ・座標編集の後、四角形の片流れが平面でなくなった場合の是正
+// 高い側の辺の対辺平行が崩れたら片流れを解消し、フラット化（勾配があった場合は低い側の高さに合わせる）
+function enforceShedPlanar(b) {
+  if (!(b && b.roof && b.roof.type === "shed" && b.pts.length === 4)) return;
+  if (shedEdgeOK(b, b.roof.hiEdge)) return;
+  if (b.height - b.roof.lowH > 1e-9) b.height = b.roof.lowH;
+  delete b.roof;
+  renderShapeList(); // 高さ表示の更新
+  $("hint").textContent = "四角形の対辺が平行でなくなったため屋根をフラット（低い側の高さ）に戻しました";
+}
+// ポリゴンを「屋根高さ >= hm」の領域にクリップ（高さも線形補間。全頂点がhm以上ならそのまま）
+function clipByHeight(pts, hs, hm) {
+  const n = pts.length, out = [], oh = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const a = hs[i] - hm, b2 = hs[j] - hm;
+    if (a >= 0) { out.push(pts[i].slice()); oh.push(hs[i]); }
+    if ((a > 0 && b2 < 0) || (a < 0 && b2 > 0)) {
+      const t = a / (a - b2);
+      out.push([pts[i][0] + (pts[j][0] - pts[i][0]) * t, pts[i][1] + (pts[j][1] - pts[i][1]) * t]);
+      oh.push(hm);
+    }
+  }
+  return { pts: out, hs: oh };
+}
+function signedDistPoly(p, pts) {
+  let d = Infinity;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const dd = distPtSeg(p, pts[j], pts[i]);
+    if (dd < d) d = dd;
+  }
+  return pointInPoly(p, pts) ? -d : d;
+}
+// 辺A→Bを外向き（CCW時計回り側=右手）にdオフセットした直線
+function offsetLine(A, B, d) {
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1e-12;
+  const nx_ = (B[1] - A[1]) / L, ny_ = -(B[0] - A[0]) / L;
+  return { A: [A[0] + nx_ * d, A[1] + ny_ * d], B: [B[0] + nx_ * d, B[1] + ny_ * d] };
+}
+function lineIntersect(l1, l2) {
+  const d1 = [l1.B[0] - l1.A[0], l1.B[1] - l1.A[1]];
+  const d2 = [l2.B[0] - l2.A[0], l2.B[1] - l2.A[1]];
+  const den = d1[0] * d2[1] - d1[1] * d2[0];
+  if (Math.abs(den) < 1e-12) return null; // 平行
+  const t = ((l2.A[0] - l1.A[0]) * d2[1] - (l2.A[1] - l1.A[1]) * d2[0]) / den;
+  return [l1.A[0] + d1[0] * t, l1.A[1] + d1[1] * t];
+}
+// 辺i(sp[i]→sp[i+1])のオフセット線分の端点。隣接辺もオフセットあり(道路)なら交点まで延長、
+// なし(隣地)なら共有頂点からオフセット線への垂線の足（=素のオフセット端点）で止める
+function offsetEdgeSeg(sp, dArr, i) {
+  const n = sp.length, ip = (i + n - 1) % n, inx = (i + 1) % n;
+  const l = offsetLine(sp[i], sp[inx], dArr[i]);
+  let A = l.A, B = l.B;
+  if (dArr[ip] > 0) A = lineIntersect(offsetLine(sp[ip], sp[i], dArr[ip]), l) || A;
+  if (dArr[inx] > 0) B = lineIntersect(l, offsetLine(sp[inx], sp[(inx + 1) % n], dArr[inx])) || B;
+  return [A, B];
+}
+// みなし敷地（令135条の12: W≦10m→道路中心 / W>10m→対岸から5m内側）
+// 接続: 道路×道路=交点まで延長し折れ線接続 / 隣地×道路=共有頂点Aからオフセット線への垂線の足まで延長しA→足を折れ線接続
+// 戻り値 segDraw[k]: pts[k]→pts[k+1] をみなし境界線として描画するか
+function minashiInfo() {
+  if (!model.site) return null;
+  const sp = model.site.pts, n = sp.length;
+  const edges = model.site.edges || [];
+  const des = [];
+  for (let i = 0; i < n; i++) {
+    const e = edges[i];
+    des.push((e && e.type === "road" && e.w > 0) ? (e.w <= 10 ? e.w / 2 : e.w - 5) : 0);
+  }
+  const any = des.some(d => d > 0);
+  if (!any) return { pts: sp.map(p => p.slice()), segDraw: sp.map(() => false), des, any };
+  const P = [], D = []; // D[k] = 点P[k]から次点への線分を描画するか
+  const push = (p, d) => {
+    const m = P.length - 1;
+    if (m >= 0 && Math.hypot(P[m][0] - p[0], P[m][1] - p[1]) < 1e-6) { D[m] = D[m] || d; return; }
+    P.push([p[0], p[1]]); D.push(d);
+  };
+  for (let i = 0; i < n; i++) {
+    const ip = (i + n - 1) % n, inx = (i + 1) % n;
+    if (des[i] > 0) {
+      const [A, B] = offsetEdgeSeg(sp, des, i);
+      if (!(des[ip] > 0)) push(sp[i], true); // 垂線コネクタ 頂点→A
+      push(A, true);                          // オフセット線 A→B
+      push(B, !(des[inx] > 0));               // 次が隣地なら垂線コネクタ B→次頂点
+    } else {
+      push(sp[i], false);                     // 隣地辺は敷地境界そのまま（描画なし）
+    }
+  }
+  // 閉合時の重複点を除去（末尾点=先頭点のとき）
+  if (P.length > 1 && Math.hypot(P[P.length - 1][0] - P[0][0], P[P.length - 1][1] - P[0][1]) < 1e-6) {
+    D[P.length - 2] = D[P.length - 2] || D[P.length - 1];
+    P.pop(); D.pop();
+  }
+  return { pts: P, segDraw: D, des, any };
+}
+
+// ---------------- 太陽位置（計算日・時刻基準は計算時に設定） ----------------
+// 計算日ごとの太陽赤緯[°]と代表日の年間通日n（均時差算出用）
+const DATE_OPTS = {
+  winter: { decl: -23.44, n: 356, label: "冬至" },
+  summer: { decl: 23.44, n: 172, label: "夏至" },
+  spring: { decl: 0, n: 79, label: "春分" },
+  autumn: { decl: 0, n: 266, label: "秋分" }
+};
+let sunDECL = -23.44 * RAD;   // 現在の計算日の赤緯（runCalcで設定）
+let sunTimeOffset = 0;        // 入力時刻（時）→真太陽時 への補正[時]（真太陽時基準なら0）
+// 均時差[分]（年間通日nの近似式）
+function equationOfTime(n) {
+  const B = (360 / 365) * (n - 81) * RAD;
+  return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+}
+function sunPos(latDeg, t) {
+  const phi = latDeg * RAD;
+  const H = (t + sunTimeOffset - 12) * 15 * RAD; // 時角（午後+）。真太陽時へ補正
+  const sinAlt = Math.sin(phi) * Math.sin(sunDECL) + Math.cos(phi) * Math.cos(sunDECL) * Math.cos(H);
+  const alt = Math.asin(sinAlt);
+  // 方位角: 南=0, 西+
+  const A = Math.atan2(Math.cos(sunDECL) * Math.sin(H), Math.sin(phi) * Math.cos(sunDECL) * Math.cos(H) - Math.cos(phi) * Math.sin(sunDECL));
+  return { alt, A };
+}
+// 影の伸びる方向（図面座標系, 真北方向角を考慮）
+function shadowDir(A) {
+  const th = parseFloat($("setNorth").value || "0") * RAD; // 真北の振れ（+Yから時計回り、東振れ+）
+  const N = [Math.sin(th), Math.cos(th)];   // 図面上の真北
+  const E = [N[1], -N[0]];                  // 図面上の真東
+  const e = Math.sin(A), n = Math.cos(A);   // 真方位系での影方向成分
+  return [e * E[0] + n * N[0], e * E[1] + n * N[1]];
+}
+
+// 時刻tにおける全建物の影ポリゴン群（測定面hm上）
+function shadowPolysAt(t, hm, latDeg) {
+  const { alt, A } = sunPos(latDeg, t);
+  if (alt <= 0.2 * RAD) return [];
+  const dir = shadowDir(A);
+  const cot = 1 / Math.tan(alt);
+  const polys = [];
+  for (const b of model.buildings) {
+    if (b.height <= hm) continue;
+    // 頂点ごとの屋根高さ（片流れ対応）。測定面より低い部分はクリップして除外
+    const clip = clipByHeight(b.pts, vertexHeights(b), hm);
+    const fp = clip.pts;
+    if (fp.length < 3) continue;
+    // 下端高さ（オーバーハング）: 下端が測定面より上なら、影は下端の投影から始まる（真下は日が当たる）
+    const fLo = Math.max(0, (b.base || 0) - hm) * cot;
+    const near = fp.map(p => [p[0] + dir[0] * fLo, p[1] + dir[1] * fLo]);
+    const far = fp.map((p, i) => {
+      const f = (clip.hs[i] - hm) * cot;
+      return [p[0] + dir[0] * f, p[1] + dir[1] * f];
+    });
+    // nonzero規則で正しく合成されるよう全ポリゴンをCCWに揃える
+    polys.push(ensureCCW(near.map(p => p.slice())));
+    polys.push(ensureCCW(far.map(p => p.slice())));
+    for (let i = 0; i < near.length; i++) {
+      const j = (i + 1) % near.length;
+      const quad = [near[i].slice(), near[j].slice(), far[j].slice(), far[i].slice()];
+      if (Math.abs(polyArea(quad)) < 1e-9) continue;
+      polys.push(ensureCCW(quad));
+    }
+  }
+  return polys;
+}
+
+// ---------------- DXFパーサ ----------------
+function parseDXF(text) {
+  const lines = text.split(/\r\n|\n|\r/);
+  const tags = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const code = parseInt(lines[i].trim(), 10);
+    if (isNaN(code)) { i--; continue; }
+    tags.push([code, lines[i + 1].trim()]);
+  }
+  // エンティティ列に分解
+  function collectEntities(startIdx, endName) {
+    const ents = [];
+    let cur = null;
+    let i = startIdx;
+    for (; i < tags.length; i++) {
+      const [c, v] = tags[i];
+      if (c === 0) {
+        if (v === endName || v === "ENDSEC") break;
+        cur = { type: v, tags: [] };
+        ents.push(cur);
+      } else if (cur) cur.tags.push([c, v]);
+    }
+    return { ents, next: i };
+  }
+  const blocks = {};   // name -> entities
+  let entities = [];
+  for (let i = 0; i < tags.length; i++) {
+    const [c, v] = tags[i];
+    if (c === 0 && v === "SECTION" && i + 1 < tags.length && tags[i + 1][0] === 2) {
+      const sec = tags[i + 1][1];
+      if (sec === "BLOCKS") {
+        let j = i + 2;
+        while (j < tags.length) {
+          const [c2, v2] = tags[j];
+          if (c2 === 0 && v2 === "ENDSEC") break;
+          if (c2 === 0 && v2 === "BLOCK") {
+            // ブロック名を取得
+            let name = "";
+            let k = j + 1;
+            for (; k < tags.length && tags[k][0] !== 0; k++) if (tags[k][0] === 2) name = tags[k][1];
+            const r = collectEntities(k, "ENDBLK");
+            blocks[name] = r.ents;
+            j = r.next;
+          }
+          j++;
+        }
+        i = j;
+      } else if (sec === "ENTITIES") {
+        const r = collectEntities(i + 2, "___never___");
+        entities = r.ents;
+        i = r.next;
+      }
+    }
+  }
+  // 変換行列 {a,b,c,d,e,f}: [x'] = a*x + c*y + e, [y'] = b*x + d*y + f
+  const IDENT = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  function compose(T, S) { // T∘S
+    return {
+      a: T.a * S.a + T.c * S.b, b: T.b * S.a + T.d * S.b,
+      c: T.a * S.c + T.c * S.d, d: T.b * S.c + T.d * S.d,
+      e: T.a * S.e + T.c * S.f + T.e, f: T.b * S.e + T.d * S.f + T.f
+    };
+  }
+  function apply(T, p) { return [T.a * p[0] + T.c * p[1] + T.e, T.b * p[0] + T.d * p[1] + T.f]; }
+  const segs = [], snapPts = [];
+  let skipped = 0;
+  function getVal(ent, code, def) { for (const [c, v] of ent.tags) if (c === code) return parseFloat(v); return def; }
+  function addSeg(a, b) { segs.push([a, b]); }
+  function addSnap(p) { snapPts.push(p); }
+  function tessArc(cx, cy, r, a1, sweep, T, snapEnds) {
+    const n = Math.max(2, Math.ceil(Math.abs(sweep) / (5 * RAD)));
+    let prev = null;
+    for (let k = 0; k <= n; k++) {
+      const a = a1 + sweep * k / n;
+      const p = apply(T, [cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+      if (prev) addSeg(prev, p);
+      if (snapEnds && (k === 0 || k === n)) addSnap(p);
+      prev = p;
+    }
+  }
+  function emit(ents, T, depth) {
+    if (depth > 6) return;
+    for (let idx = 0; idx < ents.length; idx++) {
+      const ent = ents[idx];
+      const ty = ent.type;
+      if (ty === "LINE") {
+        const a = apply(T, [getVal(ent, 10, 0), getVal(ent, 20, 0)]);
+        const b = apply(T, [getVal(ent, 11, 0), getVal(ent, 21, 0)]);
+        addSeg(a, b); addSnap(a); addSnap(b);
+      } else if (ty === "LWPOLYLINE") {
+        const verts = []; // {x,y,bulge}
+        let cur = null;
+        let closed = false;
+        for (const [c, v] of ent.tags) {
+          if (c === 10) { cur = { x: parseFloat(v), y: 0, bulge: 0 }; verts.push(cur); }
+          else if (c === 20 && cur) cur.y = parseFloat(v);
+          else if (c === 42 && cur) cur.bulge = parseFloat(v);
+          else if (c === 70) closed = (parseInt(v, 10) & 1) === 1;
+        }
+        const n = verts.length;
+        for (let i = 0; i < (closed ? n : n - 1); i++) {
+          const v1 = verts[i], v2 = verts[(i + 1) % n];
+          const p1 = [v1.x, v1.y], p2 = [v2.x, v2.y];
+          if (Math.abs(v1.bulge) > 1e-9) {
+            // バルジ→円弧
+            const b = v1.bulge, ch = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+            if (ch > 1e-12) {
+              const sweep = 4 * Math.atan(b);
+              const r = ch / (2 * Math.sin(Math.abs(sweep) / 2));
+              const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
+              const h = Math.sqrt(Math.max(0, r * r - ch * ch / 4)) * (b > 0 ? 1 : -1) * (Math.abs(sweep) > Math.PI ? -1 : 1);
+              const nx = -(p2[1] - p1[1]) / ch, ny = (p2[0] - p1[0]) / ch;
+              const cxx = mx + nx * h, cyy = my + ny * h;
+              const a1 = Math.atan2(p1[1] - cyy, p1[0] - cxx);
+              tessArc(cxx, cyy, r, a1, sweep, T, false);
+            }
+          } else addSeg(apply(T, p1), apply(T, p2));
+          addSnap(apply(T, p1));
+          if (!closed && i === n - 2) addSnap(apply(T, p2));
+        }
+        if (closed && n) addSnap(apply(T, [verts[n - 1].x, verts[n - 1].y]));
+      } else if (ty === "POLYLINE") {
+        const vs = [];
+        let closed = (getVal(ent, 70, 0) & 1) === 1;
+        let j = idx + 1;
+        for (; j < ents.length; j++) {
+          if (ents[j].type === "VERTEX") vs.push([getVal(ents[j], 10, 0), getVal(ents[j], 20, 0)]);
+          else if (ents[j].type === "SEQEND") { break; }
+          else break;
+        }
+        idx = j;
+        for (let i = 0; i < (closed ? vs.length : vs.length - 1); i++) {
+          const a = apply(T, vs[i]), b = apply(T, vs[(i + 1) % vs.length]);
+          addSeg(a, b); addSnap(a);
+        }
+        if (!closed && vs.length) addSnap(apply(T, vs[vs.length - 1]));
+      } else if (ty === "CIRCLE") {
+        const cx0 = getVal(ent, 10, 0), cy0 = getVal(ent, 20, 0), r = getVal(ent, 40, 0);
+        tessArc(cx0, cy0, r, 0, Math.PI * 2, T, false);
+        addSnap(apply(T, [cx0, cy0]));
+        for (const a of [0, 90, 180, 270]) addSnap(apply(T, [cx0 + r * Math.cos(a * RAD), cy0 + r * Math.sin(a * RAD)]));
+      } else if (ty === "ARC") {
+        const cx0 = getVal(ent, 10, 0), cy0 = getVal(ent, 20, 0), r = getVal(ent, 40, 0);
+        let a1 = getVal(ent, 50, 0) * RAD, a2 = getVal(ent, 51, 0) * RAD;
+        if (a2 <= a1) a2 += Math.PI * 2;
+        tessArc(cx0, cy0, r, a1, a2 - a1, T, true);
+        addSnap(apply(T, [cx0, cy0]));
+      } else if (ty === "INSERT") {
+        let name = "";
+        for (const [c, v] of ent.tags) if (c === 2) name = v;
+        const px = getVal(ent, 10, 0), py = getVal(ent, 20, 0);
+        const sx = getVal(ent, 41, 1), sy = getVal(ent, 42, 1);
+        const rot = getVal(ent, 50, 0) * RAD;
+        const cosr = Math.cos(rot), sinr = Math.sin(rot);
+        const S = { a: sx * cosr, b: sx * sinr, c: -sy * sinr, d: sy * cosr, e: px, f: py };
+        if (blocks[name]) emit(blocks[name], compose(T, S), depth + 1);
+      } else if (ty === "SPLINE" || ty === "ELLIPSE" || ty === "HATCH") {
+        skipped++;
+      }
+      // TEXT/MTEXT/DIMENSION等は無視
+    }
+  }
+  emit(entities, IDENT, 0);
+  return { segs, snapPts, skipped };
+}
+
+function applyDxfScale() {
+  const s = parseFloat($("setUnit").value);
+  if (!dxf.raw) return;
+  dxf.segs = dxf.raw.segs.map(sg => [[sg[0][0] * s, sg[0][1] * s], [sg[1][0] * s, sg[1][1] * s]]);
+  dxf.snapPts = dxf.raw.snapPts.map(p => [p[0] * s, p[1] * s]);
+  dxf.midPts = dxf.segs.map(sg => [(sg[0][0] + sg[1][0]) / 2, (sg[0][1] + sg[1][1]) / 2]); // 中点スナップ用
+  buildDxfPath();
+  render();
+}
+function buildDxfPath() {
+  dxfPath = new Path2D();
+  for (const sg of dxf.segs) { dxfPath.moveTo(sg[0][0], sg[0][1]); dxfPath.lineTo(sg[1][0], sg[1][1]); }
+}
+
+// ---------------- マーチングスクエア ----------------
+// vals: Float32Array(nx*ny) セル中心値, 中心座標 = (x0c + ix*p, y0c + iy*p)
+function marchingSquares(vals, nx, ny, x0c, y0c, pitch, level) {
+  const L = level - 1e-9;
+  const segs = [];
+  const V = (ix, iy) => vals[iy * nx + ix];
+  for (let iy = 0; iy < ny - 1; iy++) {
+    for (let ix = 0; ix < nx - 1; ix++) {
+      const v0 = V(ix, iy), v1 = V(ix + 1, iy), v2 = V(ix + 1, iy + 1), v3 = V(ix, iy + 1);
+      let c = 0;
+      if (v0 >= L) c |= 1; if (v1 >= L) c |= 2; if (v2 >= L) c |= 4; if (v3 >= L) c |= 8;
+      if (c === 0 || c === 15) continue;
+      const gx = x => x0c + x * pitch, gy = y => y0c + y * pitch;
+      const eb = () => { const t = (L - v0) / (v1 - v0); return [gx(ix + t), gy(iy)]; };
+      const er = () => { const t = (L - v1) / (v2 - v1); return [gx(ix + 1), gy(iy + t)]; };
+      const et = () => { const t = (L - v3) / (v2 - v3); return [gx(ix + t), gy(iy + 1)]; };
+      const el = () => { const t = (L - v0) / (v3 - v0); return [gx(ix), gy(iy + t)]; };
+      const add = (p, q) => segs.push([p, q]);
+      switch (c) {
+        case 1: case 14: add(el(), eb()); break;
+        case 2: case 13: add(eb(), er()); break;
+        case 3: case 12: add(el(), er()); break;
+        case 4: case 11: add(er(), et()); break;
+        case 6: case 9: add(eb(), et()); break;
+        case 7: case 8: add(el(), et()); break;
+        case 5: {
+          const cen = (v0 + v1 + v2 + v3) / 4;
+          if (cen >= L) { add(el(), et()); add(eb(), er()); }
+          else { add(el(), eb()); add(er(), et()); }
+          break;
+        }
+        case 10: {
+          const cen = (v0 + v1 + v2 + v3) / 4;
+          if (cen >= L) { add(el(), eb()); add(er(), et()); }
+          else { add(el(), et()); add(eb(), er()); }
+          break;
+        }
+      }
+    }
+  }
+  return chainSegments(segs);
+}
+function chainSegments(segs) {
+  const key = p => p[0].toFixed(4) + "," + p[1].toFixed(4);
+  const adj = new Map();
+  segs.forEach((s, i) => {
+    for (const p of s) {
+      const k = key(p);
+      if (!adj.has(k)) adj.set(k, []);
+      adj.get(k).push(i);
+    }
+  });
+  const used = new Array(segs.length).fill(false);
+  const lines = [];
+  function walk(start, pt) {
+    const line = [pt.slice()];
+    let cur = start;
+    while (true) {
+      used[cur] = true;
+      const s = segs[cur];
+      const nxt = key(s[0]) === key(pt) ? s[1] : s[0];
+      line.push(nxt.slice());
+      const cand = (adj.get(key(nxt)) || []).filter(i => !used[i]);
+      if (!cand.length) break;
+      cur = cand[0]; pt = nxt;
+    }
+    return line;
+  }
+  for (const [k, list] of adj) {
+    if (list.length === 1 && !used[list[0]]) {
+      const s = segs[list[0]];
+      const pt = key(s[0]) === k ? s[0] : s[1];
+      lines.push(walk(list[0], pt));
+    }
+  }
+  segs.forEach((s, i) => { if (!used[i]) lines.push(walk(i, s[0])); });
+  return lines;
+}
+
+// ---------------- ラスタライズ ----------------
+function makeRaster(nx, ny) {
+  const c = document.createElement("canvas");
+  c.width = nx; c.height = ny;
+  return c;
+}
+function fillPolysToCtx(rctx, polys, x0, y0, pitch) {
+  rctx.setTransform(1 / pitch, 0, 0, 1 / pitch, -x0 / pitch, -y0 / pitch);
+  const path = new Path2D();
+  for (const poly of polys) {
+    path.moveTo(poly[0][0], poly[0][1]);
+    for (let i = 1; i < poly.length; i++) path.lineTo(poly[i][0], poly[i][1]);
+    path.closePath();
+  }
+  rctx.fillStyle = "#000";
+  rctx.fill(path, "nonzero");
+}
+
+// ---------------- 計算本体 ----------------
+// タブ非表示時のタイマースロットリングの影響を受けないyield
+const __mc = new MessageChannel();
+let __mcResolve = null;
+__mc.port1.onmessage = () => { if (__mcResolve) { const r = __mcResolve; __mcResolve = null; r(); } };
+function nextTick() { return new Promise(res => { __mcResolve = res; __mc.port2.postMessage(0); }); }
+
+let calcRunning = false;
+async function runCalc() {
+  if (calcRunning) return;
+  calcRunning = true;
+  $("btnCalc").disabled = true;
+  try {
+    await runCalcInner();
+  } catch (err) {
+    $("sbInfo").textContent = "計算エラー: " + err.message;
+    console.error(err);
+  } finally {
+    calcRunning = false;
+    $("btnCalc").disabled = false;
+  }
+}
+async function runCalcInner() {
+  if (!model.buildings.length) { alert("建物が入力されていません"); return; }
+  const lat = parseFloat($("setLat").value);
+  const hm = parseFloat($("setHm").value);
+  const [tS, tE] = $("setRange").value.split(",").map(Number);
+  // 計算日 → 太陽赤緯
+  const dateOpt = DATE_OPTS[$("setDate").value] || DATE_OPTS.winter;
+  sunDECL = dateOpt.decl * RAD;
+  // 時刻基準 → 真太陽時への補正[時]（中央標準時: 経度差×4分 + 均時差）
+  const timeBase = $("setTimeBase").value;
+  const lon = parseFloat($("setLon").value);
+  if (timeBase === "standard" && isFinite(lon)) {
+    sunTimeOffset = ((lon - 135) * 4 + equationOfTime(dateOpt.n)) / 60;
+  } else {
+    sunTimeOffset = 0;
+  }
+  const dtMin = Math.max(0.5, parseFloat($("setDt").value) || 2);
+  let pitch = Math.max(0.1, parseFloat($("setPitch").value) || 1);
+  // 規制値の切替時に再計算不要となるよう、全規制値候補の等時間線を常に計算しておく
+  const ALL_REG = [2, 2.5, 3, 4, 5];
+  const isoLevels = $("setIso").value.split(",").map(s => parseFloat(s.trim())).filter(v => v > 0);
+  for (const r of ALL_REG) if (!isoLevels.includes(r)) isoLevels.push(r);
+  isoLevels.sort((a, b) => a - b);
+
+  $("sbInfo").textContent = "計算中...";
+  await nextTick();
+
+  // ---- 範囲決定: 全時間ステップの影bboxを解析的に集める
+  const dt = dtMin / 60;
+  const times = [];
+  for (let t = tS + dt / 2; t < tE; t += dt) times.push(t);
+  let ext = bboxOf(model.buildings.map(b => b.pts));
+  const mi = minashiInfo();
+  if (model.site) {
+    const mrg = 13 + mi.des.reduce((m, d) => Math.max(m, d), 0); // 10mライン+余白+みなしオフセット
+    const sb = bboxOf([model.site.pts]);
+    ext = { x0: Math.min(ext.x0, sb.x0 - mrg), y0: Math.min(ext.y0, sb.y0 - mrg), x1: Math.max(ext.x1, sb.x1 + mrg), y1: Math.max(ext.y1, sb.y1 + mrg) };
+  }
+  for (const t of times) {
+    const polys = shadowPolysAt(t, hm, lat);
+    const bb = bboxOf(polys);
+    if (bb) {
+      ext.x0 = Math.min(ext.x0, bb.x0); ext.y0 = Math.min(ext.y0, bb.y0);
+      ext.x1 = Math.max(ext.x1, bb.x1); ext.y1 = Math.max(ext.y1, bb.y1);
+    }
+  }
+  ext.x0 -= 3; ext.y0 -= 3; ext.x1 += 3; ext.y1 += 3;
+
+  let nx = Math.ceil((ext.x1 - ext.x0) / pitch) + 1;
+  let ny = Math.ceil((ext.y1 - ext.y0) / pitch) + 1;
+  let pitchNote = "";
+  if (nx * ny > 1.6e6) {
+    const k = Math.sqrt(nx * ny / 1.6e6);
+    pitch *= k;
+    nx = Math.ceil((ext.x1 - ext.x0) / pitch) + 1;
+    ny = Math.ceil((ext.y1 - ext.y0) / pitch) + 1;
+    pitchNote = `（範囲が広いためグリッドを ${fmt(pitch, 2)}m に自動調整）`;
+  }
+  const x0c = ext.x0 + pitch / 2, y0c = ext.y0 + pitch / 2;
+
+  // ---- 日影時間グリッド（時間ステップ毎にラスタライズして積算）
+  const dur = new Float32Array(nx * ny);
+  const rc = makeRaster(nx, ny);
+  const rctx = rc.getContext("2d", { willReadFrequently: true });
+  for (let si = 0; si < times.length; si++) {
+    const polys = shadowPolysAt(times[si], hm, lat);
+    if (polys.length) {
+      rctx.setTransform(1, 0, 0, 1, 0, 0);
+      rctx.clearRect(0, 0, nx, ny);
+      fillPolysToCtx(rctx, polys, ext.x0, ext.y0, pitch);
+      const img = rctx.getImageData(0, 0, nx, ny).data;
+      for (let i = 0; i < nx * ny; i++) if (img[i * 4 + 3] > 127) dur[i] += dt;
+    }
+    if (si % 20 === 19) {
+      $("sbInfo").textContent = `計算中... ${Math.round(100 * si / times.length)}%`;
+      await nextTick();
+    }
+  }
+
+  // ---- 敷地境界からの距離グリッド + 5m/10mライン
+  // みなし敷地ポリゴンからの距離グリッド → 規制ライン
+  let distGrid = null, offsetLines = null;
+  if (model.site) {
+    distGrid = new Float32Array(nx * ny);
+    for (let iy = 0; iy < ny; iy++) {
+      const wy = y0c + iy * pitch;
+      for (let ix = 0; ix < nx; ix++) {
+        distGrid[iy * nx + ix] = signedDistPoly([x0c + ix * pitch, wy], mi.pts);
+      }
+    }
+    offsetLines = {
+      l5: marchingSquares(distGrid, nx, ny, x0c, y0c, pitch, 5),
+      l10: marchingSquares(distGrid, nx, ny, x0c, y0c, pitch, 10)
+    };
+  }
+
+  // ---- 等時間線（表示対象/規制値の判定は描画時に行う）
+  const contours = isoLevels.map(lv => ({
+    level: lv,
+    lines: marchingSquares(dur, nx, ny, x0c, y0c, pitch, lv)
+  }));
+
+  // ---- 時刻日影線（30分線も常に計算し、表示はチェックボックスで切替 → ON/OFF時に再計算不要）
+  const hourly = [];
+  for (let h = tS; h <= tE + 1e-9; h += 0.5) {
+    const isHalf = Math.abs(h - Math.round(h)) > 1e-9;
+    const polys = shadowPolysAt(h, hm, lat);
+    if (!polys.length) continue;
+    const bb = bboxOf(polys);
+    const hp = Math.max(0.06, Math.min(0.5, Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0) / 900));
+    const hx0 = bb.x0 - 2 * hp, hy0 = bb.y0 - 2 * hp;
+    const hnx = Math.ceil((bb.x1 - hx0) / hp) + 4, hny = Math.ceil((bb.y1 - hy0) / hp) + 4;
+    const hc = makeRaster(hnx, hny);
+    const hctx = hc.getContext("2d", { willReadFrequently: true });
+    fillPolysToCtx(hctx, polys, hx0, hy0, hp);
+    const img = hctx.getImageData(0, 0, hnx, hny).data;
+    const bin = new Float32Array(hnx * hny);
+    for (let i = 0; i < hnx * hny; i++) bin[i] = img[i * 4 + 3] > 127 ? 1 : 0;
+    const outlines = marchingSquares(bin, hnx, hny, hx0 + hp / 2, hy0 + hp / 2, hp, 0.5);
+    // ラベル位置: 建物（群）から最も遠い端点（一番外側）
+    const contribB = model.buildings.filter(b => b.height > hm);
+    let label = null, labelD = -Infinity;
+    for (const ln of outlines) for (const p of ln) {
+      let dmin = Infinity;
+      for (const b of contribB) {
+        const dd = signedDistPoly(p, b.pts);
+        if (dd < dmin) dmin = dd;
+      }
+      if (dmin > labelD) { labelD = dmin; label = p; }
+    }
+    const text = `${Math.floor(h)}:${isHalf ? "30" : "00"}`;
+    hourly.push({ h, isHalf, polys, outlines, label, text });
+    await nextTick();
+  }
+
+  calc = {
+    hm, lat, tS, tE, pitch, pitchNote,
+    dateLabel: dateOpt.label, timeBaseLabel: timeBase === "standard" ? "中央標準時" : "真太陽時",
+    roadRelax: mi ? mi.des.filter(d => d > 0).length : 0,
+    minashi: mi,
+    grid: { dur, nx, ny, x0c, y0c, pitch, ext },
+    distGrid, offsetLines, contours, hourly, verdict: null, ngCells: []
+  };
+  computeVerdict(); // 現在の規制値設定で判定（規制値変更時も再計算なしでここだけ再実行）
+  needRecalc = false;
+  $("staleBanner").style.display = "none";
+  $("sbInfo").textContent = `計算完了 (グリッド ${nx}×${ny})`;
+  renderResults();
+  render();
+}
+// 保存済みグリッドから規制判定のみ再評価（フル再計算不要）
+function computeVerdict() {
+  if (!calc) return;
+  calc.verdict = null;
+  calc.ngCells = [];
+  const reg = $("setReg").value ? $("setReg").value.split(",").map(Number) : null;
+  if (!reg || !calc.distGrid) return;
+  const g = calc.grid;
+  let max1 = 0, max2 = 0;
+  for (let iy = 0; iy < g.ny; iy++) {
+    for (let ix = 0; ix < g.nx; ix++) {
+      const i = iy * g.nx + ix;
+      const d = calc.distGrid[i], v = g.dur[i];
+      if (d > 5 && d <= 10) {
+        if (v > max1) max1 = v;
+        if (v > reg[0] + 1e-6) calc.ngCells.push([g.x0c + ix * g.pitch, g.y0c + iy * g.pitch]);
+      } else if (d > 10) {
+        if (v > max2) max2 = v;
+        if (v > reg[1] + 1e-6) calc.ngCells.push([g.x0c + ix * g.pitch, g.y0c + iy * g.pitch]);
+      }
+    }
+  }
+  calc.verdict = { max1, max2, reg };
+}
+
+function renderResults() {
+  const el = $("resultPanel");
+  if (!calc) {
+    el.innerHTML = needRecalc
+      ? `<span style="color:#c62828;font-weight:bold">再計算が必要です</span><br>形状・条件が変更されたため計算結果をクリアしました。「計算実行」を押してください。`
+      : "未計算";
+    el.style.color = needRecalc ? "#333" : "#78909c";
+    return;
+  }
+  el.style.color = "#333";
+  let html = `${calc.dateLabel} / ${calc.timeBaseLabel} ${calc.tS}時〜${calc.tE}時<br>測定面: GL+${fmt(calc.hm, 1)}m / 緯度 ${fmt(calc.lat, 2)}°<br>`;
+  if (calc.pitchNote) html += `<span style="color:#e65100">${calc.pitchNote}</span><br>`;
+  if (calc.roadRelax) html += `道路緩和: みなし敷地境界線を適用（道路 ${calc.roadRelax} 辺）<br>`;
+  if (calc.verdict) {
+    const v = calc.verdict;
+    const j1 = v.max1 <= v.reg[0] + 1e-6, j2 = v.max2 <= v.reg[1] + 1e-6;
+    html += `<hr style="margin:4px 0">`
+      + `5m超〜10m以内: 最大 <b>${fmt(v.max1)}h</b> / 規制 ${v.reg[0]}h → <span class="${j1 ? "ok" : "ng"}">${j1 ? "OK" : "NG"}</span><br>`
+      + `10m超: 最大 <b>${fmt(v.max2)}h</b> / 規制 ${v.reg[1]}h → <span class="${j2 ? "ok" : "ng"}">${j2 ? "OK" : "NG"}</span><br>`
+      + `<span style="color:#78909c">※グリッド近似による初期検討用の参考値です</span>`;
+  } else if (!model.site) {
+    html += `<span style="color:#e65100">敷地境界線が未入力のため規制判定は行っていません</span>`;
+  } else {
+    html += `規制判定: なし`;
+  }
+  el.innerHTML = html;
+}
+
+// ---------------- 描画 ----------------
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr);
+  cv.height = Math.round(r.height * dpr);
+  if (v3.visible) resize3D();
+  render();
+}
+function worldTransform() {
+  const dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  ctx.setTransform(view.scale * dpr, 0, 0, -view.scale * dpr, dpr * (r.width / 2 - view.cx * view.scale), dpr * (r.height / 2 + view.cy * view.scale));
+}
+function uiTransform() {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function strokePolyline(pts, close) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  if (close) ctx.closePath();
+  ctx.stroke();
+}
+// 2点間の中央に寸法テキストを表示（UI層で使用）
+function dimLabel(a, b, txt) {
+  const sa = w2s(a), sb = w2s(b);
+  const mx = (sa[0] + sb[0]) / 2, my = (sa[1] + sb[1]) / 2;
+  const t = txt || (fmt(dist(a, b), 2) + "m");
+  ctx.font = "11px sans-serif";
+  const w = ctx.measureText(t).width;
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.fillRect(mx - w / 2 - 3, my - 8, w + 6, 15);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#d81b60";
+  ctx.fillText(t, mx, my + 3);
+}
+function render() {
+  const r = cv.getBoundingClientRect();
+  uiTransform();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, r.width, r.height);
+
+  worldTransform();
+  const lw = k => k / view.scale;
+
+  // 下図DXF
+  if (dxfPath && $("setDxfVis").checked) {
+    ctx.strokeStyle = "#c5cdd3";
+    ctx.lineWidth = lw(1);
+    ctx.stroke(dxfPath);
+  }
+
+  if (calc) {
+    // NGセル（規制超過エリアの赤塗り、表示ON/OFF可）
+    if ($("setShowNG").checked && calc.ngCells.length) {
+      ctx.fillStyle = "rgba(229,57,53,0.30)";
+      const p = calc.grid.pitch;
+      for (const c of calc.ngCells) ctx.fillRect(c[0] - p / 2, c[1] - p / 2, p, p);
+    }
+    // 時刻日影の塗り（正時のみ）
+    if ($("setFill").checked && $("setShowHourly").checked) {
+      for (const hh of calc.hourly) {
+        if (hh.isHalf) continue;
+        const path = new Path2D();
+        for (const poly of hh.polys) {
+          path.moveTo(poly[0][0], poly[0][1]);
+          for (let i = 1; i < poly.length; i++) path.lineTo(poly[i][0], poly[i][1]);
+          path.closePath();
+        }
+        ctx.fillStyle = "rgba(21,101,192,0.045)";
+        ctx.fill(path, "nonzero");
+      }
+    }
+    // 5m/10mライン
+    if (calc.offsetLines) {
+      ctx.setLineDash([lw(8), lw(5)]);
+      ctx.strokeStyle = "#43a047"; ctx.lineWidth = lw(1.6);
+      for (const ln of calc.offsetLines.l5) strokePolyline(ln, false);
+      ctx.strokeStyle = "#8e24aa";
+      for (const ln of calc.offsetLines.l10) strokePolyline(ln, false);
+      ctx.setLineDash([]);
+    }
+    // 等時間線（表示リスト or 現在の規制値のみ描画）
+    if ($("setShowIso").checked) {
+      const isoShow = $("setIso").value.split(",").map(s => parseFloat(s.trim())).filter(v => v > 0);
+      const regArr = $("setReg").value ? $("setReg").value.split(",").map(Number) : [];
+      for (const c of calc.contours) {
+        const isReg = regArr.includes(c.level);
+        if (!isoShow.includes(c.level) && !isReg) continue;
+        // 規制値=赤の実線 / それ以外=赤の点線
+        ctx.strokeStyle = "#d32f2f";
+        ctx.lineWidth = isReg ? lw(2.2) : lw(1.2);
+        ctx.setLineDash(isReg ? [] : [lw(2.5), lw(3)]);
+        for (const ln of c.lines) strokePolyline(ln, false);
+      }
+      ctx.setLineDash([]);
+    }
+    // 時刻日影線（30分は破線）
+    if ($("setShowHourly").checked) {
+      ctx.strokeStyle = "#1565c0";
+      for (const hh of calc.hourly) {
+        if (hh.isHalf && !$("setHalf").checked) continue;
+        ctx.lineWidth = lw(hh.isHalf ? 0.9 : 1.2);
+        ctx.setLineDash(hh.isHalf ? [lw(5), lw(4)] : []);
+        for (const ln of hh.outlines) strokePolyline(ln, false);
+      }
+      ctx.setLineDash([]);
+    }
+  }
+
+  // 道路（幅員分の帯を下地表示、隣接する道路とは交点まで延長して接続）
+  if (model.site && model.site.edges) {
+    const sp = model.site.pts, n = sp.length;
+    const ws = sp.map((_, i) => (model.site.edges[i] && model.site.edges[i].type === "road" && model.site.edges[i].w > 0) ? model.site.edges[i].w : 0);
+    if (ws.some(w => w > 0)) {
+      const hws = ws.map(w => w / 2);
+      for (let i = 0; i < n; i++) {
+        if (!(ws[i] > 0)) continue;
+        const j = (i + 1) % n;
+        const [oA, oB] = offsetEdgeSeg(sp, ws, i);   // 対岸（道路×道路=交点まで延長 / 隣地側=垂線の足）
+        ctx.fillStyle = "rgba(120,144,156,0.12)";
+        ctx.beginPath();
+        ctx.moveTo(sp[i][0], sp[i][1]); ctx.lineTo(sp[j][0], sp[j][1]);
+        ctx.lineTo(oB[0], oB[1]); ctx.lineTo(oA[0], oA[1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#90a4ae"; ctx.lineWidth = lw(1);
+        ctx.setLineDash([lw(6), lw(4)]);
+        ctx.beginPath(); ctx.moveTo(oA[0], oA[1]); ctx.lineTo(oB[0], oB[1]); ctx.stroke(); // 対岸
+        if (ws[i] <= 10) { // 道路中心線（一点鎖線）
+          const [cA, cB] = offsetEdgeSeg(sp, hws, i);
+          ctx.setLineDash([lw(9), lw(3), lw(2), lw(3)]);
+          ctx.beginPath(); ctx.moveTo(cA[0], cA[1]); ctx.lineTo(cB[0], cB[1]); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+    }
+  }
+  // みなし敷地境界線（計算結果に依存せず常時ライブ描画 — 境界線種別・幅員変更で即時更新）
+  {
+    const mi2d = minashiInfo();
+    if (mi2d && mi2d.any) {
+      ctx.setLineDash([lw(9), lw(4), lw(2.5), lw(4)]);
+      ctx.strokeStyle = "#d32f2f"; ctx.lineWidth = lw(1.6);
+      const mp = mi2d.pts, mn = mp.length;
+      ctx.beginPath();
+      for (let i = 0; i < mn; i++) {
+        if (!mi2d.segDraw[i]) continue;
+        ctx.moveTo(mp[i][0], mp[i][1]);
+        ctx.lineTo(mp[(i + 1) % mn][0], mp[(i + 1) % mn][1]);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  // 敷地境界線（辺種別ごとに彩色: 隣地=黒 / 道路=青）
+  if (model.site) {
+    const sp = model.site.pts;
+    ctx.lineWidth = lw(2.4);
+    for (let i = 0; i < sp.length; i++) {
+      const e = model.site.edges ? model.site.edges[i] : null;
+      ctx.strokeStyle = (e && e.type === "road") ? "#0277bd" : "#212121";
+      ctx.beginPath();
+      ctx.moveTo(sp[i][0], sp[i][1]);
+      ctx.lineTo(sp[(i + 1) % sp.length][0], sp[(i + 1) % sp.length][1]);
+      ctx.stroke();
+    }
+  }
+  // 建物
+  for (const b of model.buildings) {
+    const over = bldgBase(b) > 0; // オーバーハング（宙に浮いた建物）は塗りを薄く・輪郭を破線に
+    ctx.fillStyle = over ? "rgba(84,110,122,0.12)" : "rgba(84,110,122,0.25)";
+    ctx.beginPath();
+    ctx.moveTo(b.pts[0][0], b.pts[0][1]);
+    for (let i = 1; i < b.pts.length; i++) ctx.lineTo(b.pts[i][0], b.pts[i][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#37474f";
+    ctx.lineWidth = lw(1.8);
+    if (over) ctx.setLineDash([lw(7), lw(4)]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 片流れ屋根: 高い側の辺をオレンジで強調（高低差がある場合のみ。選択中の建物は選択ハイライトの上に別途描画）
+    if (isShed(b) && b.height - b.roof.lowH > 1e-9) {
+      const n = b.pts.length, i = ((b.roof.hiEdge % n) + n) % n, j = (i + 1) % n;
+      ctx.strokeStyle = "#ef6c00";
+      ctx.lineWidth = lw(3.2);
+      ctx.beginPath();
+      ctx.moveTo(b.pts[i][0], b.pts[i][1]);
+      ctx.lineTo(b.pts[j][0], b.pts[j][1]);
+      ctx.stroke();
+    }
+  }
+  // 作図中プレビュー
+  if (drawPts.length) {
+    ctx.strokeStyle = mode === "drawSite" ? "#212121" : "#37474f";
+    ctx.lineWidth = lw(1.5);
+    ctx.setLineDash([lw(6), lw(4)]);
+    const cur = currentDrawPoint();
+    if (mode === "drawRect") {
+      const A = drawPts[0];
+      ctx.strokeRect(Math.min(A[0], cur[0]), Math.min(A[1], cur[1]), Math.abs(cur[0] - A[0]), Math.abs(cur[1] - A[1]));
+    } else if (mode === "drawPolyN") {
+      const C = drawPts[0], R = dist(C, cur);
+      if (R > 1e-6) {
+        const ph = Math.atan2(cur[1] - C[1], cur[0] - C[0]);
+        ctx.beginPath();
+        for (let k = 0; k <= polyNSides; k++) {
+          const a = ph + 2 * Math.PI * k / polyNSides;
+          const x = C[0] + R * Math.cos(a), y = C[1] + R * Math.sin(a);
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(C[0], C[1]); ctx.lineTo(cur[0], cur[1]); ctx.stroke();
+      }
+    } else {
+      // 確定済みの辺は実線、カーソルに追従する未確定の辺のみ破線
+      if (drawPts.length > 1) {
+        ctx.setLineDash([]);
+        strokePolyline(drawPts, false);
+        ctx.setLineDash([lw(6), lw(4)]);
+      }
+      const last = drawPts[drawPts.length - 1];
+      ctx.beginPath();
+      ctx.moveTo(last[0], last[1]);
+      ctx.lineTo(cur[0], cur[1]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#0288d1";
+    for (const p of drawPts) ctx.fillRect(p[0] - lw(3), p[1] - lw(3), lw(6), lw(6));
+  }
+  // 複写・移動のゴーストプレビュー
+  if (mode === "op" && opState && opState.base) {
+    const cur = hoverSnap ? hoverSnap.pt : mouseWorld;
+    const shapes = opState.targets[0] === "site"
+      ? (model.site ? [model.site] : [])
+      : opState.targets.map(i => model.buildings[i]).filter(Boolean);
+    if (shapes.length) {
+      const dx = cur[0] - opState.base[0], dy = cur[1] - opState.base[1];
+      ctx.strokeStyle = "#e91e63";
+      ctx.lineWidth = lw(1.5);
+      ctx.setLineDash([lw(6), lw(4)]);
+      for (const sh of shapes) strokePolyline(sh.pts.map(q => [q[0] + dx, q[1] + dy]), true);
+      ctx.beginPath();
+      ctx.moveTo(opState.base[0], opState.base[1]);
+      ctx.lineTo(cur[0], cur[1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#e91e63";
+      ctx.fillRect(opState.base[0] - lw(3), opState.base[1] - lw(3), lw(6), lw(6));
+    }
+  }
+  // 選択ハイライト（複数選択の建物・敷地）
+  const selBldgPts = [];
+  for (const bi of selBldgs) if (model.buildings[bi]) selBldgPts.push(model.buildings[bi].pts);
+  // 選択建物を半透明の青で塗って面で強調
+  if (selBldgPts.length) {
+    ctx.fillStyle = "rgba(2,136,209,0.20)";
+    for (const pts of selBldgPts) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // 破線の輪郭（選択建物 + 敷地）
+  const hlPolys = selBldgPts.slice();
+  if (selection && selection.kind === "site" && model.site) hlPolys.push(model.site.pts);
+  if (hlPolys.length) {
+    ctx.strokeStyle = "#0288d1";
+    ctx.lineWidth = lw(1.6);
+    ctx.setLineDash([lw(4), lw(3)]);
+    for (const pts of hlPolys) strokePolyline(pts, true);
+    ctx.setLineDash([]);
+  }
+  // 2棟以上選択時: グループ全体を囲む破線の外接枠
+  if (selBldgPts.length >= 2) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const pts of selBldgPts) for (const p of pts) {
+      if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0];
+      if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1];
+    }
+    const pad = lw(10);
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    ctx.strokeStyle = "#01579b";
+    ctx.lineWidth = lw(1.2);
+    ctx.setLineDash([lw(9), lw(6)]);
+    strokePolyline([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true);
+    ctx.setLineDash([]);
+  }
+  // 頂点ハンドルは単一選択時のみ表示
+  if (selection && selBldgs.length <= 1) {
+    const pts = selShape().pts;
+    for (let i = 0; i < pts.length; i++) {
+      ctx.fillStyle = (selection.vi === i) ? "#e91e63" : "#0288d1";
+      ctx.fillRect(pts[i][0] - lw(4), pts[i][1] - lw(4), lw(8), lw(8));
+    }
+    // 選択中の片流れ建物: 高い側の辺を選択オーバーレイの上からオレンジで強調（高低差ゼロでも表示）
+    const bSel = selection.kind === "bldg" ? model.buildings[selection.index] : null;
+    if (bSel && isShed(bSel)) {
+      const n = bSel.pts.length, i = ((bSel.roof.hiEdge % n) + n) % n, j = (i + 1) % n;
+      ctx.strokeStyle = "#ef6c00";
+      ctx.lineWidth = lw(3.2);
+      ctx.beginPath();
+      ctx.moveTo(bSel.pts[i][0], bSel.pts[i][1]);
+      ctx.lineTo(bSel.pts[j][0], bSel.pts[j][1]);
+      ctx.stroke();
+    }
+  }
+  // オブジェクトスナップマーカー（端点=四角 / 中点=三角形）
+  if (hoverSnap) {
+    ctx.strokeStyle = "#2e7d32";
+    ctx.lineWidth = lw(2);
+    const s = lw(7);
+    const [px, py] = hoverSnap.pt;
+    if (hoverSnap.type === "mid") {
+      ctx.beginPath();
+      ctx.moveTo(px, py + s * 1.15);          // 上頂点（世界座標は+Yが画面上向き）
+      ctx.lineTo(px - s, py - s * 0.85);
+      ctx.lineTo(px + s, py - s * 0.85);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(px - s, py - s, 2 * s, 2 * s);
+    }
+  }
+
+  // ---- UI層（テキスト・矢印・スケールバー）----
+  uiTransform();
+  // 時刻ラベル・等時間線ラベル
+  if (calc) {
+    // 時刻ラベル（h:mm、端点位置に中央下揃え）
+    if ($("setShowHourly").checked) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      for (const hh of calc.hourly) {
+        if (!hh.label) continue;
+        if (hh.isHalf && !$("setHalf").checked) continue;
+        const sp = w2s(hh.label);
+        ctx.font = hh.isHalf ? "10px sans-serif" : "bold 12px sans-serif";
+        ctx.fillStyle = hh.isHalf ? "#5e8fc9" : "#1565c0";
+        ctx.fillText(hh.text, sp[0], sp[1] - 2);
+      }
+      ctx.textBaseline = "alphabetic";
+    }
+    // 等時間線ラベル
+    if ($("setShowIso").checked) {
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      const isoShow = $("setIso").value.split(",").map(s => parseFloat(s.trim())).filter(v => v > 0);
+      const regArr = $("setReg").value ? $("setReg").value.split(",").map(Number) : [];
+      for (const c of calc.contours) {
+        const isReg = regArr.includes(c.level);
+        if (!isoShow.includes(c.level) && !isReg) continue;
+        let best = null;
+        for (const ln of c.lines) if (!best || ln.length > best.length) best = ln;
+        if (best && best.length > 3) {
+          const sp = w2s(best[Math.floor(best.length / 2)]);
+          ctx.fillStyle = "#d32f2f"; // 等時間線は規制値・その他とも赤
+          ctx.fillText(fmt(c.level, 1) + "h", sp[0], sp[1] - 3); // 小数点第1位まで表示（例: 2.0h）
+        }
+      }
+    }
+  }
+  // 建物高さラベル（上段: Z=0からの高さ / 下段: 測定面からの高さ）
+  {
+    const hmL = parseFloat($("setHm").value) || 0;
+    ctx.textAlign = "center";
+    for (const b of model.buildings) {
+      const sp = w2s(centroid(b.pts));
+      ctx.font = "11px sans-serif"; ctx.fillStyle = "#37474f";
+      ctx.fillText(`H=${heightLabelFull(b)}`, sp[0], sp[1] - 2);
+      ctx.font = "10px sans-serif"; ctx.fillStyle = "#78909c";
+      ctx.fillText(`(${heightLabel(b, hmL)})`, sp[0], sp[1] + 10);
+    }
+  }
+  // 道路ラベル
+  if (model.site && model.site.edges) {
+    const sp = model.site.pts;
+    ctx.font = "11px sans-serif";
+    ctx.fillStyle = "#546e7a";
+    for (let i = 0; i < sp.length; i++) {
+      const e = model.site.edges[i];
+      if (!e || e.type !== "road" || !(e.w > 0)) continue;
+      const A = sp[i], B = sp[(i + 1) % sp.length];
+      const L = dist(A, B);
+      if (L < 1e-9) continue;
+      const nx_ = (B[1] - A[1]) / L, ny_ = -(B[0] - A[0]) / L;
+      const mid = [(A[0] + B[0]) / 2 + nx_ * e.w / 2, (A[1] + B[1]) / 2 + ny_ * e.w / 2];
+      const s = w2s(mid);
+      ctx.fillText(`道路 W=${fmt(e.w, 1)}m`, s[0], s[1]);
+    }
+  }
+  // 選択図形（単一）: 辺番号・頂点番号を表示。敷地はチェック中の辺をハイライト
+  if (selection && selShape() && (selection.kind === "site" || selBldgs.length <= 1)) {
+    const sp = selShape().pts;
+    const n = sp.length;
+    const isSite = selection.kind === "site";
+    // 敷地: 「境界線種別」でチェック中の辺をオレンジ太線でハイライト
+    if (isSite && siteEdgeSel.size) {
+      ctx.strokeStyle = "#fb8c00"; ctx.lineWidth = 5; ctx.lineCap = "round";
+      for (const i of siteEdgeSel) {
+        if (i >= n) continue;
+        const a = w2s(sp[i]), b = w2s(sp[(i + 1) % n]);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      ctx.lineCap = "butt";
+    }
+    // 辺番号（円つき数字。敷地=青 / 建物=グレー）
+    // 建物は片流れを設定できる形状（三角形、または対辺が平行な四角形）のときのみ表示
+    const showEdgeNums = isSite || shedCapableShape(selShape());
+    if (showEdgeNums) {
+      ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      const edgeCol = isSite ? "#0288d1" : "#546e7a";
+      for (let i = 0; i < n; i++) {
+        const A = sp[i], B = sp[(i + 1) % n];
+        const L = dist(A, B);
+        if (L < 1e-9) continue;
+        const nx_ = (B[1] - A[1]) / L, ny_ = -(B[0] - A[0]) / L;
+        const s = w2s([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
+        const sx = s[0] - nx_ * 14, sy = s[1] + ny_ * 14; // 画面上で内側へ14px
+        const hot = isSite && siteEdgeSel.has(i);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(sx, sy, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = hot ? "#fb8c00" : edgeCol; ctx.lineWidth = hot ? 2 : 1.2; ctx.stroke();
+        ctx.fillStyle = hot ? "#e65100" : edgeCol;
+        ctx.fillText(String(i + 1), sx, sy + 4);
+      }
+    }
+    // 頂点番号（外側へオフセット）
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillStyle = isSite ? "#01579b" : "#37474f";
+    const c = centroid(sp);
+    for (let i = 0; i < n; i++) {
+      const s = w2s(sp[i]);
+      const cs = w2s(c);
+      let ox = s[0] - cs[0], oy = s[1] - cs[1];
+      const L = Math.hypot(ox, oy) || 1;
+      ox = ox / L * 14; oy = oy / L * 14; // 外向き14px
+      ctx.fillText(String(i + 1), s[0] + ox, s[1] + oy + 4);
+    }
+  }
+  // 寸法表示（ラバーバンド中央）
+  if (drawPts.length) {
+    const cur = currentDrawPoint();
+    if (mode === "drawRect") {
+      const A = drawPts[0];
+      if (Math.abs(cur[0] - A[0]) > 1e-6) dimLabel([A[0], A[1]], [cur[0], A[1]], fmt(Math.abs(cur[0] - A[0]), 2) + "m");
+      if (Math.abs(cur[1] - A[1]) > 1e-6) dimLabel([cur[0], A[1]], [cur[0], cur[1]], fmt(Math.abs(cur[1] - A[1]), 2) + "m");
+    } else if (mode === "drawPolyN") {
+      if (dist(drawPts[0], cur) > 1e-6) dimLabel(drawPts[0], cur, "R=" + fmt(dist(drawPts[0], cur), 2) + "m");
+    } else if (dist(drawPts[drawPts.length - 1], cur) > 1e-6) {
+      dimLabel(drawPts[drawPts.length - 1], cur);
+    }
+  }
+  // 頂点ドラッグ中: 隣接2辺の長さ
+  if (drag && drag.type === "vertex" && selection && selection.vi != null) {
+    const shd = selShape();
+    const n = shd.pts.length;
+    dimLabel(shd.pts[(selection.vi + n - 1) % n], shd.pts[selection.vi]);
+    dimLabel(shd.pts[selection.vi], shd.pts[(selection.vi + 1) % n]);
+  }
+  // 複写・移動中: 基点からの距離
+  if (mode === "op" && opState && opState.base) {
+    const cur = hoverSnap ? hoverSnap.pt : mouseWorld;
+    if (dist(opState.base, cur) > 1e-6) dimLabel(opState.base, cur);
+  }
+  // 真北コンパス
+  {
+    const deg = parseFloat($("setNorth").value || "0");
+    // シンプル・モダンなコンパス: 細リング + スリムな針 + N
+    const th = deg * RAD;
+    const ox = 46, oy = 52, R = 24;
+    const ux = Math.sin(th), uy = -Math.cos(th);   // 画面上の真北方向
+    const px = -uy, py = ux;                        // 直交方向
+    ctx.beginPath(); ctx.arc(ox, oy, R, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.72)"; ctx.fill();
+    ctx.strokeStyle = "#b0bec5"; ctx.lineWidth = 1.2; ctx.stroke();
+    // 針（北: 赤 / 南: ライトグレー、スリムなダイヤ型）
+    ctx.beginPath();
+    ctx.moveTo(ox + ux * (R - 5), oy + uy * (R - 5));
+    ctx.lineTo(ox + px * 3.4, oy + py * 3.4);
+    ctx.lineTo(ox - px * 3.4, oy - py * 3.4);
+    ctx.closePath();
+    ctx.fillStyle = "#e53935"; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox - ux * (R - 5), oy - uy * (R - 5));
+    ctx.lineTo(ox + px * 3.4, oy + py * 3.4);
+    ctx.lineTo(ox - px * 3.4, oy - py * 3.4);
+    ctx.closePath();
+    ctx.fillStyle = "#cfd8dc"; ctx.fill();
+    ctx.beginPath(); ctx.arc(ox, oy, 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.strokeStyle = "#90a4ae"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "#e53935";
+    ctx.fillText("N", ox + ux * (R + 8), oy + uy * (R + 8) + 4);
+    ctx.font = "10px sans-serif"; ctx.fillStyle = "#78909c";
+    ctx.fillText(`${fmt(deg, 1)}°`, ox, oy + R + 12);
+  }
+  // スケールバー
+  {
+    const targetPx = 100;
+    let m = targetPx / view.scale;
+    const pow = Math.pow(10, Math.floor(Math.log10(m)));
+    for (const k of [1, 2, 5, 10]) if (k * pow >= m) { m = k * pow; break; }
+    const px = m * view.scale;
+    const bx = 20, by = r.height - 20;
+    ctx.strokeStyle = "#37474f"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + px, by);
+    ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by + 5);
+    ctx.moveTo(bx + px, by - 5); ctx.lineTo(bx + px, by + 5);
+    ctx.stroke();
+    ctx.fillStyle = "#37474f"; ctx.font = "11px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(m >= 1 ? `${m}m` : `${m * 100}cm`, bx + px / 2, by - 8);
+  }
+
+  render3D();
+}
+function currentDrawPoint() {
+  let p = hoverSnap ? hoverSnap.pt.slice() : mouseWorld.slice();
+  // 直交拘束: 多角形作図は直前点基準、正多角形は中心基準（半径方向を水平/垂直に）。矩形は対角指定のため対象外
+  const orthoOk = mode === "drawSite" || mode === "drawBldg" || mode === "drawPolyN";
+  if (orthoOk && drawPts.length && curMods.shift) p = applyOrtho(p, drawPts[drawPts.length - 1], true); // 直交はShiftのみ（Ctrlは複写用）
+  return p;
+}
+
+// ---------------- スナップ・ヒットテスト ----------------
+function findSnap(wp, excl) {
+  if (!$("setSnap").checked) return null;
+  const rr = SNAP_PX / view.scale;
+  let best = null, bd = rr;
+  const consider = (p, type) => {
+    const d = dist(p, wp);
+    if (d < bd) { bd = d; best = { pt: [p[0], p[1]], type }; }
+  };
+  if ($("setDxfVis").checked) {
+    for (const p of dxf.snapPts) {
+      if (Math.abs(p[0] - wp[0]) > rr || Math.abs(p[1] - wp[1]) > rr) continue;
+      consider(p, "end");
+    }
+  }
+  const shapes = [];
+  if (model.site) shapes.push({ kind: "site", s: model.site });
+  model.buildings.forEach((b, i) => shapes.push({ kind: "bldg", s: b, i }));
+  for (const sh of shapes) {
+    for (let vi = 0; vi < sh.s.pts.length; vi++) {
+      if (excl && excl.kind === sh.kind && excl.index === (sh.i ?? 0) && excl.vi === vi) continue;
+      consider(sh.s.pts[vi], "end");
+    }
+  }
+  for (const p of drawPts) consider(p, "end");
+  // 中点スナップ（端点が同距離圏内にあれば端点を優先: 端点を先に評価し、中点はより近い場合のみ採用）
+  if ($("setDxfVis").checked && dxf.midPts) {
+    for (const p of dxf.midPts) {
+      if (Math.abs(p[0] - wp[0]) > rr || Math.abs(p[1] - wp[1]) > rr) continue;
+      consider(p, "mid");
+    }
+  }
+  for (const sh of shapes) {
+    const pts = sh.s.pts, n = pts.length;
+    for (let vi = 0; vi < n; vi++) {
+      const vj = (vi + 1) % n;
+      // 頂点ドラッグ中はその頂点に接する辺の中点を除外（自己追従を防ぐ）
+      if (excl && excl.kind === sh.kind && excl.index === (sh.i ?? 0) && (excl.vi === vi || excl.vi === vj)) continue;
+      consider([(pts[vi][0] + pts[vj][0]) / 2, (pts[vi][1] + pts[vj][1]) / 2], "mid");
+    }
+  }
+  for (let i = 0; i + 1 < drawPts.length; i++) {
+    consider([(drawPts[i][0] + drawPts[i + 1][0]) / 2, (drawPts[i][1] + drawPts[i + 1][1]) / 2], "mid");
+  }
+  return best;
+}
+// 移動/複写ドラッグ中の頂点スナップ: 動かしている建物群の各頂点が、他の図形・下図の
+// 頂点/中点に最も近い1組で吸着するよう、オフセット(dx,dy)を微調整して返す。
+// movingIdx: 対象建物インデックス配列（これらはスナップ対象から除外）
+function snapGroupOffset(movingIdx, origPtsArr, dx, dy) {
+  if (!$("setSnap").checked) return { dx, dy, snap: null };
+  const rr = SNAP_PX / view.scale;
+  const targets = [];
+  const movingSet = new Set(movingIdx);
+  const addShape = pts => {
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      targets.push({ p: pts[i], type: "end" });
+      const j = (i + 1) % n;
+      targets.push({ p: [(pts[i][0] + pts[j][0]) / 2, (pts[i][1] + pts[j][1]) / 2], type: "mid" });
+    }
+  };
+  if (model.site) addShape(model.site.pts);
+  model.buildings.forEach((b, i) => { if (!movingSet.has(i)) addShape(b.pts); });
+  if ($("setDxfVis").checked) {
+    for (const p of dxf.snapPts) targets.push({ p, type: "end" });
+    if (dxf.midPts) for (const p of dxf.midPts) targets.push({ p, type: "mid" });
+  }
+  let best = null, bd = rr;
+  for (const orig of origPtsArr) for (const q of orig) {
+    const mx = q[0] + dx, my = q[1] + dy;
+    for (const t of targets) {
+      const d = Math.hypot(t.p[0] - mx, t.p[1] - my);
+      if (d < bd) { bd = d; best = { addx: t.p[0] - mx, addy: t.p[1] - my, snap: { pt: [t.p[0], t.p[1]], type: t.type } }; }
+    }
+  }
+  return best ? { dx: dx + best.addx, dy: dy + best.addy, snap: best.snap } : { dx, dy, snap: null };
+}
+function selShape() {
+  if (!selection) return null;
+  return selection.kind === "site" ? model.site : model.buildings[selection.index];
+}
+// ---- 複数選択ヘルパー ----
+function clearSel() { selBldgs = []; selection = null; }
+function setSingleSel(kind, index) {
+  if (kind === "bldg") { selBldgs = [index]; selection = { kind: "bldg", index, vi: null }; }
+  else if (kind === "site") { selBldgs = []; selection = { kind: "site", index: 0, vi: null }; }
+  else clearSel();
+}
+function toggleBldgSel(index) {
+  const k = selBldgs.indexOf(index);
+  if (k >= 0) {
+    selBldgs.splice(k, 1);
+    selection = selBldgs.length ? { kind: "bldg", index: selBldgs[selBldgs.length - 1], vi: null } : null;
+  } else {
+    selBldgs.push(index);
+    selection = { kind: "bldg", index, vi: null };
+  }
+}
+// 複数建物の元座標スナップショット（グループ移動/複写用）
+function groupOrig(idxArr) { return idxArr.map(i => model.buildings[i].pts.map(q => q.slice())); }
+function hitTest(wp) {
+  const tol = HIT_PX / view.scale;
+  const order = [];
+  model.buildings.forEach((b, i) => order.push({ kind: "bldg", index: i, s: b }));
+  if (model.site) order.push({ kind: "site", index: 0, s: model.site });
+  // 最寄りの頂点（許容内で最短）
+  let best = null, bd = tol;
+  for (const o of order) {
+    for (let vi = 0; vi < o.s.pts.length; vi++) {
+      const d = dist(wp, o.s.pts[vi]);
+      if (d < bd) { bd = d; best = { kind: o.kind, index: o.index, vi, hit: "vertex" }; }
+    }
+  }
+  if (best) return best;
+  // 最寄りの辺（許容内で最短）
+  bd = tol;
+  for (const o of order) {
+    const pts = o.s.pts;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const d = distPtSeg(wp, pts[j], pts[i]);
+      if (d < bd) { bd = d; best = { kind: o.kind, index: o.index, vi: null, hit: "edge", edge: [j, i] }; }
+    }
+  }
+  if (best) return best;
+  // 建物のみ内部クリックで選択
+  for (const o of order) {
+    if (o.kind === "bldg" && pointInPoly(wp, o.s.pts)) return { kind: o.kind, index: o.index, vi: null, hit: "inside" };
+  }
+  return null;
+}
+
+// ---------------- 編集操作 ----------------
+function pushUndo() {
+  undoStack.push(JSON.stringify({ site: model.site, buildings: model.buildings }));
+  if (undoStack.length > 60) undoStack.shift();
+}
+function undo() {
+  if (!undoStack.length) return;
+  const s = JSON.parse(undoStack.pop());
+  model.site = s.site;
+  model.buildings = s.buildings;
+  clearSel();
+  markStale();
+  refreshUI();
+}
+function markStale() {
+  // 再計算が必要な変更 → 計算結果（日影線・等時間線・規制ライン）をクリアしてメッセージ表示
+  if (calc) {
+    calc = null;
+    needRecalc = true;
+    $("staleBanner").style.display = "block";
+    renderResults();
+  }
+  saveLocal();
+}
+function refreshUI() {
+  renderShapeList();
+  renderPropPanel();
+  render();
+}
+function finishDraw() {
+  if (drawPts.length < 3) return;
+  const pts = ensureCCW(drawPts.map(p => p.slice()));
+  if (mode === "drawSite") {
+    pushUndo();
+    model.site = { pts, edges: pts.map(() => ({ type: "neighbor", w: 4 })) };
+    setSingleSel("site");
+    drawPts = [];
+    setMode("select");
+    markStale();
+    refreshUI();
+  } else {
+    createBuilding(pts);
+  }
+}
+function createBuilding(pts) {
+  const h = parseFloat(prompt("建物高さ [m]", String(lastHeight)) || "0");
+  if (!(h > 0)) { drawPts = []; render(); return; }
+  pushUndo();
+  lastHeight = h;
+  bldgCounter++;
+  model.buildings.push({ pts, height: h, name: `建物${bldgCounter}` });
+  setSingleSel("bldg", model.buildings.length - 1);
+  drawPts = [];
+  setMode("select");
+  markStale();
+  refreshUI();
+}
+function deleteSelected() {
+  if (!selection) return;
+  const sh = selShape();
+  if (selection.vi != null && selBldgs.length <= 1 && sh.pts.length > 3) {
+    pushUndo();
+    sh.pts.splice(selection.vi, 1);
+    if (sh.edges) sh.edges.splice(selection.vi, 1);
+    if (selection.kind === "bldg") { // 3/4頂点になった場合は元の高さを低い側とする片流れに（>4は屋根破棄）
+      const r = normalizeRoof(sh, true);
+      if (r === "reset") $("hint").textContent = "頂点数が変わったため屋根をフラットに戻しました";
+    }
+    selection.vi = null;
+  } else if (selection.kind === "site") {
+    if (!confirm("敷地境界線を削除しますか？")) return;
+    pushUndo();
+    model.site = null;
+    clearSel();
+  } else {
+    const n = selBldgs.length || 1;
+    if (!confirm(n > 1 ? `選択中の建物 ${n} 棟を削除しますか？` : "選択中の建物を削除しますか？")) return;
+    pushUndo();
+    // インデックスの大きい順に削除（詰め処理でのズレ防止）
+    for (const i of [...selBldgs].sort((a, b) => b - a)) model.buildings.splice(i, 1);
+    clearSel();
+  }
+  markStale();
+  refreshUI();
+}
+
+// ---------------- マウス・キーボード ----------------
+function setMode(m) {
+  mode = m;
+  drawPts = [];
+  if (m !== "op") opState = null;
+  $("btnSelect").classList.toggle("active", m === "select");
+  $("btnSite").classList.toggle("active", m === "drawSite");
+  $("btnBldg").classList.toggle("active", m === "drawBldg");
+  $("btnRect").classList.toggle("active", m === "drawRect");
+  $("btnPolyN").classList.toggle("active", m === "drawPolyN");
+  const hints = {
+    select: "",
+    drawSite: "敷地境界線を作図中: クリックで頂点追加、始点クリック/Enter/ダブルクリックで閉合",
+    drawBldg: "建物を作図中: クリックで頂点追加、閉合後に高さを入力",
+    drawRect: "矩形を挿入: 1点目（角）をクリック → 対角をクリック",
+    drawPolyN: `正${polyNSides}角形を挿入: 中心をクリック → 半径位置をクリック`
+  };
+  $("hint").textContent = hints[m] ?? "";
+  cv.style.cursor = m === "select" ? "default" : "crosshair";
+  render();
+}
+function applyOrtho(p, ref, shift) {
+  if (!shift || !ref) return p;
+  const dx = Math.abs(p[0] - ref[0]), dy = Math.abs(p[1] - ref[1]);
+  return dx > dy ? [p[0], ref[1]] : [ref[0], p[1]];
+}
+cv.addEventListener("pointerdown", e => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  const rect = cv.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const wp = s2w(sx, sy);
+  if (e.button === 1 || e.button === 2) {
+    drag = { type: "pan", sx, sy, cx: view.cx, cy: view.cy };
+    return;
+  }
+  if (e.button !== 0) return;
+  if (mode === "drawSite" || mode === "drawBldg") {
+    let p = hoverSnap ? hoverSnap.pt.slice() : wp;
+    p = applyOrtho(p, drawPts[drawPts.length - 1], e.shiftKey);
+    // 始点クリックで閉合
+    if (drawPts.length >= 3 && dist(p, drawPts[0]) < HIT_PX / view.scale) { finishDraw(); return; }
+    drawPts.push(p);
+    render();
+    return;
+  }
+  // 矩形挿入（対角2点）
+  if (mode === "drawRect") {
+    const p = hoverSnap ? hoverSnap.pt.slice() : wp;
+    if (!drawPts.length) { drawPts.push(p); render(); return; }
+    const A = drawPts[0];
+    if (Math.abs(p[0] - A[0]) < 0.01 || Math.abs(p[1] - A[1]) < 0.01) return; // 退化矩形
+    createBuilding(ensureCCW([[A[0], A[1]], [p[0], A[1]], [p[0], p[1]], [A[0], p[1]]]));
+    return;
+  }
+  // 正多角形挿入（中心→半径、Shiftで半径方向を水平/垂直に拘束）
+  if (mode === "drawPolyN") {
+    let p = hoverSnap ? hoverSnap.pt.slice() : wp;
+    if (!drawPts.length) { drawPts.push(p); render(); return; }
+    p = applyOrtho(p, drawPts[0], e.shiftKey);
+    const C = drawPts[0], R = dist(C, p);
+    if (R < 0.05) return;
+    const ph = Math.atan2(p[1] - C[1], p[0] - C[0]);
+    const pts = [];
+    for (let k = 0; k < polyNSides; k++) {
+      const a = ph + 2 * Math.PI * k / polyNSides;
+      pts.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]);
+    }
+    createBuilding(ensureCCW(pts));
+    return;
+  }
+  // 複写・移動モード（基点→配置先）
+  if (mode === "op" && opState) {
+    let p = hoverSnap ? hoverSnap.pt.slice() : wp;
+    if (opState.base) p = applyOrtho(p, opState.base, e.shiftKey);
+    if (!opState.base) {
+      opState.base = p;
+      $("hint").textContent = opState.op === "copy"
+        ? "複写: 配置先をクリック（連続配置可 / Esc・Enterで終了）"
+        : "移動: 移動先をクリック";
+    } else {
+      const dx = p[0] - opState.base[0], dy = p[1] - opState.base[1];
+      if (opState.op === "move") {
+        pushUndo();
+        // 対象（敷地 or 建物群）をまとめて移動
+        const shapes = opState.targets[0] === "site"
+          ? [model.site]
+          : opState.targets.map(i => model.buildings[i]);
+        for (const sh of shapes) for (const q of sh.pts) { q[0] += dx; q[1] += dy; }
+        markStale();
+        setMode("select");
+        refreshUI();
+        return;
+      } else {
+        pushUndo();
+        // 建物群を一括複写（元の選択を基準に、配置ごとに新規生成）
+        const newIdx = [];
+        for (const gi of opState.targets) {
+          const sh = model.buildings[gi];
+          bldgCounter++;
+          const nb = { pts: sh.pts.map(q => [q[0] + dx, q[1] + dy]), height: sh.height, name: `建物${bldgCounter}` };
+          if (sh.rot) nb.rot = sh.rot;
+          if (sh.roof) nb.roof = Object.assign({}, sh.roof);
+          if (sh.base > 0) nb.base = sh.base;
+          model.buildings.push(nb);
+          newIdx.push(model.buildings.length - 1);
+        }
+        selBldgs = newIdx;
+        selection = { kind: "bldg", index: newIdx[newIdx.length - 1], vi: null };
+        markStale();
+        renderShapeList();
+        renderPropPanel();
+      }
+    }
+    render();
+    return;
+  }
+  // 選択モード
+  const hit = hitTest(wp);
+  if (hit) {
+    if (hit.hit === "vertex" && selBldgs.length <= 1) {
+      // 頂点編集は単一選択時のみ
+      setSingleSel(hit.kind, hit.index);
+      selection.vi = hit.vi;
+      pushUndo();
+      drag = { type: "vertex", moved: false, orig: selShape().pts[hit.vi].slice() };
+      cv.style.cursor = "move";
+    } else if (e.ctrlKey && hit.kind === "bldg") {
+      // Ctrl+ドラッグで複写（複数選択に含まれる建物なら群ごと複写）
+      const groupIdx = (selBldgs.includes(hit.index) && selBldgs.length > 1) ? [...selBldgs] : [hit.index];
+      const srcSel = [...selBldgs];
+      pushUndo();
+      const newIdx = [];
+      for (const gi of groupIdx) {
+        bldgCounter++;
+        const src = model.buildings[gi];
+        const nb = { pts: src.pts.map(q => q.slice()), height: src.height, name: `建物${bldgCounter}` };
+        if (src.rot) nb.rot = src.rot;
+        if (src.roof) nb.roof = Object.assign({}, src.roof);
+        if (src.base > 0) nb.base = src.base;
+        model.buildings.push(nb);
+        newIdx.push(model.buildings.length - 1);
+      }
+      selBldgs = newIdx;
+      selection = { kind: "bldg", index: newIdx[newIdx.length - 1], vi: null };
+      drag = { type: "shape", startWp: wp, orig: groupOrig(newIdx), groupIdx: newIdx, moved: false, copy: true, copySrc: srcSel };
+      cv.style.cursor = "copy";
+    } else if (hit.kind === "bldg" && e.shiftKey) {
+      // Shift+クリックで選択トグル（そのままドラッグすれば群移動）
+      const wasSel = selBldgs.includes(hit.index);
+      if (!wasSel) { selBldgs.push(hit.index); selection = { kind: "bldg", index: hit.index, vi: null }; }
+      pushUndo();
+      drag = { type: "shape", startWp: wp, orig: groupOrig(selBldgs), groupIdx: [...selBldgs], moved: false, shiftToggle: hit.index, shiftWasSel: wasSel };
+      cv.style.cursor = "move";
+    } else {
+      // 通常クリック
+      const inMulti = hit.kind === "bldg" && selBldgs.includes(hit.index) && selBldgs.length > 1;
+      // 選択済みの片流れ建物の辺クリック（移動なし）で「高い側の辺」を変更するための記録
+      const wasSingleSel = selection && selection.kind === "bldg" && selection.index === hit.index && selBldgs.length <= 1;
+      if (hit.kind === "site") setSingleSel("site");
+      else if (!inMulti) setSingleSel("bldg", hit.index);
+      pushUndo();
+      if (hit.kind === "site") {
+        // 辺クリック（移動なし）で辺選択に使う情報を記録（Shift+クリックで複数トグル）
+        drag = { type: "shape", startWp: wp, orig: selShape().pts.map(q => q.slice()), moved: false,
+                 siteEdge: hit.hit === "edge" ? { ei: hit.edge[0], shift: e.shiftKey } : null };
+      } else {
+        drag = { type: "shape", startWp: wp, orig: groupOrig(selBldgs), groupIdx: [...selBldgs], moved: false, collapseTo: inMulti ? hit.index : null,
+                 bldgEdge: (hit.hit === "edge" && wasSingleSel && !inMulti) ? { ei: hit.edge[0] } : null };
+      }
+      cv.style.cursor = "move";
+    }
+  } else {
+    clearSel();
+  }
+  refreshUI();
+});
+cv.addEventListener("pointermove", e => {
+  const rect = cv.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  mouseWorld = s2w(sx, sy);
+  curMods.ctrl = e.ctrlKey; curMods.shift = e.shiftKey;
+  $("sbCoord").textContent = `X: ${fmt(mouseWorld[0])} , Y: ${fmt(mouseWorld[1])} (m)`;
+  if (calc) {
+    const g = calc.grid;
+    const ix = Math.round((mouseWorld[0] - g.x0c) / g.pitch), iy = Math.round((mouseWorld[1] - g.y0c) / g.pitch);
+    if (ix >= 0 && ix < g.nx && iy >= 0 && iy < g.ny) {
+      $("sbInfo").textContent = `この点の日影時間: ${fmt(g.dur[iy * g.nx + ix])} h`;
+    }
+  }
+  if (drag) {
+    if (drag.type === "pan") {
+      view.cx = drag.cx - (sx - drag.sx) / view.scale;
+      view.cy = drag.cy + (sy - drag.sy) / view.scale;
+      render();
+      return;
+    }
+    if (drag.type === "vertex" && selection && selection.vi != null) {
+      const sh = selShape();
+      hoverSnap = findSnap(mouseWorld, { kind: selection.kind, index: selection.index, vi: selection.vi });
+      let p = hoverSnap ? hoverSnap.pt.slice() : mouseWorld.slice();
+      // Shiftで元の頂点位置を基準に水平/垂直拘束（直交モード）。Ctrlは何もしない
+      p = applyOrtho(p, drag.orig, e.shiftKey);
+      sh.pts[selection.vi] = p;
+      drag.moved = true;
+      markStale();
+      render();
+      return;
+    }
+    if (drag.type === "shape" && (selection || drag.groupIdx)) {
+      let dx = mouseWorld[0] - drag.startWp[0], dy = mouseWorld[1] - drag.startWp[1];
+      if (e.shiftKey) { // Shiftで水平/垂直に拘束（直交モード）。Ctrlは複写ジェスチャー用
+        if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
+      }
+      if (drag.groupIdx) { // 建物（群）をまとめて移動 — Shift直交でなければ頂点スナップを効かせる
+        hoverSnap = null;
+        if (!e.shiftKey) {
+          const r = snapGroupOffset(drag.groupIdx, drag.orig, dx, dy);
+          dx = r.dx; dy = r.dy; hoverSnap = r.snap;
+        }
+        for (let k = 0; k < drag.groupIdx.length; k++) {
+          const b = model.buildings[drag.groupIdx[k]];
+          for (let i = 0; i < b.pts.length; i++) {
+            b.pts[i][0] = drag.orig[k][i][0] + dx;
+            b.pts[i][1] = drag.orig[k][i][1] + dy;
+          }
+        }
+      } else {
+        const sh = selShape();
+        for (let i = 0; i < sh.pts.length; i++) {
+          sh.pts[i][0] = drag.orig[i][0] + dx;
+          sh.pts[i][1] = drag.orig[i][1] + dy;
+        }
+      }
+      drag.moved = true;
+      markStale();
+      render();
+      return;
+    }
+  }
+  // ホバースナップ表示（作図・複写・移動中）
+  if (mode !== "select") {
+    hoverSnap = findSnap(mouseWorld, null);
+    render();
+  } else if (hoverSnap) {
+    hoverSnap = null;
+    render();
+  }
+});
+cv.addEventListener("pointerup", e => {
+  let clickedShape = false;
+  if (drag && (drag.type === "shape" || drag.type === "vertex") && !drag.moved) {
+    undoStack.pop(); // 変更なし→undo取消
+    if (drag.copy) { // Ctrl+クリックのみで移動なし→複製を取り消し（元の選択に復帰）
+      model.buildings.splice(model.buildings.length - drag.groupIdx.length, drag.groupIdx.length);
+      selBldgs = (drag.copySrc || []).filter(i => i < model.buildings.length);
+      selection = selBldgs.length ? { kind: "bldg", index: selBldgs[selBldgs.length - 1], vi: null } : null;
+      refreshUI();
+    } else if (drag.shiftToggle != null) { // Shift+クリック（移動なし）→選択トグル確定
+      if (drag.shiftWasSel) { // 選択済みをShift+クリック→解除
+        const k = selBldgs.indexOf(drag.shiftToggle);
+        if (k >= 0) selBldgs.splice(k, 1);
+        selection = selBldgs.length ? { kind: "bldg", index: selBldgs[selBldgs.length - 1], vi: null } : null;
+      } // 未選択→pointerdownで追加済みのため維持
+      refreshUI();
+      if (selBldgs.length) openPropPopup();
+    } else if (drag.collapseTo != null) { // 複数選択の1つを通常クリック→単一選択へ集約
+      setSingleSel("bldg", drag.collapseTo);
+      refreshUI();
+      clickedShape = true;
+    } else if (drag.siteEdge && selection && selection.kind === "site") {
+      // 敷地の辺クリック（移動なし）→辺選択。Shift+クリックで複数トグル。プロパティのチェックと連動
+      const { ei, shift } = drag.siteEdge;
+      if (shift) { if (siteEdgeSel.has(ei)) siteEdgeSel.delete(ei); else siteEdgeSel.add(ei); }
+      else { siteEdgeSel.clear(); siteEdgeSel.add(ei); }
+      clickedShape = true; // ポップアップ表示（renderPropPanelでチェックボックスに反映）
+    } else if (drag.bldgEdge && selection && selection.kind === "bldg") {
+      // 選択済みの片流れ建物の辺クリック（移動なし）→その辺を「高い側の辺」に（ドロップダウンと連動）
+      const b = model.buildings[selection.index];
+      const ei = drag.bldgEdge.ei;
+      if (b && isShed(b)) {
+        const n = b.pts.length, cur = ((b.roof.hiEdge % n) + n) % n;
+        if (ei !== cur) {
+          if (shedEdgeOK(b, ei)) {
+            pushUndo();
+            b.roof.hiEdge = ei;
+            markStale();
+            renderShapeList();
+          } else {
+            $("hint").textContent = "この辺は対辺と平行でないため高い側にできません";
+          }
+        }
+      }
+      clickedShape = true;
+    } else if (selection) {
+      clickedShape = true; // クリック → プロパティポップアップ
+    }
+  }
+  // 頂点ドラッグで四角形の片流れが平面でなくなった場合の是正
+  if (drag && drag.type === "vertex" && drag.moved && selection && selection.kind === "bldg") enforceShedPlanar(model.buildings[selection.index]);
+  if (drag && (drag.type === "vertex" || drag.type === "shape")) renderPropPanel();
+  if (clickedShape) openPropPopup();
+  drag = null;
+  hoverSnap = null;
+  // カーソルをモードに応じて戻す
+  cv.style.cursor = mode === "op" ? (opState && opState.op === "copy" ? "copy" : "move")
+    : (mode === "select" ? "default" : "crosshair");
+  render();
+});
+cv.addEventListener("dblclick", e => {
+  const rect = cv.getBoundingClientRect();
+  const wp = s2w(e.clientX - rect.left, e.clientY - rect.top);
+  if (mode === "drawSite" || mode === "drawBldg") {
+    // ダブルクリックで重複した末尾点を除去して閉合
+    if (drawPts.length >= 2 && dist(drawPts[drawPts.length - 1], drawPts[drawPts.length - 2]) < 1e-6) drawPts.pop();
+    finishDraw();
+    return;
+  }
+  if (mode !== "select") return;
+  // 辺上ダブルクリックで頂点挿入
+  const hit = hitTest(wp);
+  if (hit && hit.hit === "edge") {
+    pushUndo();
+    const sh = hit.kind === "site" ? model.site : model.buildings[hit.index];
+    const p = hoverSnap ? hoverSnap.pt.slice() : wp;
+    sh.pts.splice(hit.edge[1], 0, p);
+    if (sh.edges) sh.edges.splice(hit.edge[1], 0, Object.assign({}, sh.edges[hit.edge[0]])); // 分割された辺は属性を引き継ぐ
+    if (hit.kind === "bldg") { // 頂点を増やして多角形化 → 屋根を破棄し全体の高さを低い側にする
+      const bb = model.buildings[hit.index];
+      if (bb.roof && bb.roof.type === "shed") {
+        bb.height = bb.roof.lowH; lastHeight = bb.height;
+        delete bb.roof;
+        $("hint").textContent = "頂点を追加したため屋根をフラット（低い側の高さ）に戻しました";
+      }
+    }
+    setSingleSel(hit.kind, hit.index);
+    selection.vi = hit.edge[1];
+    markStale();
+    refreshUI();
+  }
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = cv.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const before = s2w(sx, sy);
+  view.scale *= e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  view.scale = Math.max(0.05, Math.min(2000, view.scale));
+  const after = s2w(sx, sy);
+  view.cx += before[0] - after[0];
+  view.cy += before[1] - after[1];
+  render();
+}, { passive: false });
+cv.addEventListener("contextmenu", e => e.preventDefault());
+window.addEventListener("keyup", e => {
+  if (e.key === "Control" || e.key === "Shift") {
+    curMods.ctrl = e.ctrlKey; curMods.shift = e.shiftKey;
+    if (drawPts.length) render();
+  }
+});
+window.addEventListener("keydown", e => {
+  if (e.key === "Control" || e.key === "Shift") {
+    curMods.ctrl = e.ctrlKey; curMods.shift = e.shiftKey;
+    if (drawPts.length) render();
+  }
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+  if (e.key === "Escape") {
+    if (drawPts.length) { drawPts = []; render(); }
+    else if (mode !== "select") setMode("select");
+    else { clearSel(); refreshUI(); }
+  } else if (e.key === "Enter" && (mode === "drawSite" || mode === "drawBldg")) {
+    finishDraw();
+  } else if (e.key === "Enter" && mode === "op") {
+    setMode("select");
+  } else if (e.key === "Delete" || e.key === "Backspace") {
+    deleteSelected();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    undo();
+  }
+});
+
+// ---------------- プロパティポップアップ ----------------
+function openPropPopup() {
+  if (!selection || !selShape()) return;
+  renderPropPanel();
+  const pop = $("propPop");
+  pop.style.display = "flex";
+  const wrap = cv.parentElement.getBoundingClientRect();
+  // 初回は右上、ユーザーが移動した場合はその位置を記憶して再現
+  let x, y;
+  if (propPopPos) { x = propPopPos[0]; y = propPopPos[1]; }
+  else { x = wrap.width - 302 - 12; y = 12; }
+  x = Math.max(4, Math.min(x, wrap.width - 310));
+  y = Math.max(4, Math.min(y, wrap.height - 160));
+  pop.style.left = x + "px";
+  pop.style.top = y + "px";
+}
+function closePropPopup() { $("propPop").style.display = "none"; if (siteEdgeSel.size) { siteEdgeSel.clear(); render(); } }
+$("propPopClose").onclick = closePropPopup;
+(function () {
+  let pd = null;
+  const head = $("propPopHead"), pop = $("propPop");
+  head.addEventListener("pointerdown", e => {
+    if (e.target.id === "propPopClose") return;
+    pd = { x: e.clientX, y: e.clientY, left: pop.offsetLeft, top: pop.offsetTop };
+    try { head.setPointerCapture(e.pointerId); } catch (err) { }
+  });
+  head.addEventListener("pointermove", e => {
+    if (!pd) return;
+    pop.style.left = (pd.left + e.clientX - pd.x) + "px";
+    pop.style.top = (pd.top + e.clientY - pd.y) + "px";
+    propPopPos = [pop.offsetLeft, pop.offsetTop]; // ユーザー指定位置を記憶
+  });
+  head.addEventListener("pointerup", () => { pd = null; });
+})();
+
+// ---------------- サイドバーUI ----------------
+function renderShapeList() {
+  const ul = $("shapeList");
+  ul.innerHTML = "";
+  const mk = (label, extra, sel, onclick) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${label}</span><span style="color:#78909c">${extra}</span>`;
+    if (sel) li.classList.add("sel");
+    li.onclick = onclick;
+    ul.appendChild(li);
+  };
+  if (model.site) {
+    mk("敷地境界線", `${fmt(Math.abs(polyArea(model.site.pts)), 1)}㎡`,
+      selection && selection.kind === "site",
+      () => { setSingleSel("site"); refreshUI(); openPropPopup(); });
+  }
+  model.buildings.forEach((b, i) => {
+    mk(b.name, `H=${heightLabelFull(b)}`,
+      selBldgs.includes(i),
+      (ev) => {
+        if (ev && ev.shiftKey) toggleBldgSel(i); // Shift+クリックで選択追加/解除
+        else setSingleSel("bldg", i);
+        refreshUI();
+        if (selBldgs.length) openPropPopup();
+      });
+  });
+  if (!model.site && !model.buildings.length) ul.innerHTML = `<li style="color:#78909c;cursor:default">図形がありません</li>`;
+}
+function renderPropPanel() {
+  const el = $("propPanel");
+  if (!selection || !selShape()) {
+    el.innerHTML = "図形を選択してください";
+    el.style.color = "#78909c";
+    closePropPopup();
+    return;
+  }
+  if (selection.kind !== "site") siteEdgeSel.clear(); // 敷地以外を表示するときは辺選択を解除
+  el.style.color = "#333";
+  // 複数選択時は一括操作パネル（個別の頂点・座標編集は単一選択時のみ）
+  if (selBldgs.length > 1) {
+    $("propPopTitle").textContent = `${selBldgs.length} 棟を選択中`;
+    const hs = selBldgs.map(i => model.buildings[i].height);
+    const uniformH = hs.every(h => h === hs[0]);
+    let html = `<div style="margin:2px 0">建物 ${selBldgs.length} 棟を選択中</div>`;
+    html += `<div style="color:#78909c;margin:3px 0">「移動」「複写」ボタン、または図面上のドラッグ（Ctrl+ドラッグで複写）でまとめて操作できます。</div>`;
+    html += `<div class="row"><label>高さ一括 [m]</label>`
+      + `<input type="number" id="bulkH" step="0.1" min="0.1" value="${uniformH ? hs[0] : ''}" placeholder="${uniformH ? '' : '（各棟バラバラ）'}" style="width:70px">`
+      + `<button id="bulkHApply" class="eapply" title="選択した全建物の高さを変更">☑</button></div>`;
+    html += `<div class="row"><label>グループ回転 [°]</label>`
+      + `<input type="number" id="bulkRot" step="1" placeholder="時計回り+" style="width:70px" title="選択建物をひとつのグループとして、その外接枠の中心を軸に指定角度だけ回転（右回り+ / 左回り−）。各建物が自転するのではなく群ごと回転します">`
+      + `<button id="bulkRotApply" class="eapply" title="選択建物をグループとして回転">☑</button></div>`;
+    html += `<button class="shpdel">選択した ${selBldgs.length} 棟を削除</button>`;
+    el.innerHTML = html;
+    el.querySelector("#bulkHApply").onclick = () => {
+      const v = parseFloat(el.querySelector("#bulkH").value);
+      if (!(v > 0)) { alert("正しい高さを入力してください"); return; }
+      // 片流れ屋根の建物は対象外（高低2値のためフラット建物のみ一括変更）
+      const tgt = selBldgs.filter(i => !isShed(model.buildings[i]));
+      if (!tgt.length) { alert("選択中はすべて片流れ屋根のため、高さ一括変更の対象外です（個別のプロパティで変更してください）"); return; }
+      pushUndo();
+      for (const i of tgt) model.buildings[i].height = v;
+      if (tgt.length < selBldgs.length) alert(`片流れ屋根の建物 ${selBldgs.length - tgt.length} 棟は対象外のため変更していません`);
+      lastHeight = v;
+      markStale();
+      renderShapeList();
+      renderPropPanel();
+      render();
+    };
+    el.querySelector("#bulkRotApply").onclick = () => {
+      const a = parseFloat(el.querySelector("#bulkRot").value);
+      if (isNaN(a) || Math.abs(a) < 1e-9) { alert("回転角を入力してください"); return; }
+      pushUndo();
+      // グループの外接枠中心を回転軸に（各建物の自転ではなく群ごと回転）
+      const bb = bboxOf(selBldgs.map(i => model.buildings[i].pts));
+      const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+      const th = -a * RAD; // 右回り(時計回り)を正とする（アプリ共通の符号）
+      const co = Math.cos(th), si = Math.sin(th);
+      for (const i of selBldgs) {
+        const b = model.buildings[i];
+        for (const p of b.pts) {
+          const dx = p[0] - cx, dy = p[1] - cy;
+          p[0] = cx + dx * co - dy * si;
+          p[1] = cy + dx * si + dy * co;
+        }
+        b.rot = (b.rot || 0) + a; // 各建物の累積角度も更新（向きの整合）
+      }
+      markStale();
+      renderShapeList();
+      render();
+      el.querySelector("#bulkRot").value = ""; // 相対回転のため入力をクリア
+    };
+    el.querySelector(".shpdel").onclick = () => deleteSelected();
+    return;
+  }
+  const sh = selShape();
+  $("propPopTitle").textContent = selection.kind === "site" ? "敷地境界線のプロパティ" : `${sh.name} のプロパティ`;
+  let html = "";
+  // 建物のローカル座標系: 回転角ぶん座標軸ごと回転させ、左下（ローカルX・Y最小）を原点とする
+  // w2l/l2w はワールド↔ローカルの回転のみ（平行移動は qmin で扱う）
+  let toLocal = null, toWorld = null, qmin = null, originW = null;
+  if (selection.kind === "bldg") {
+    const thL = (sh.rot || 0) * RAD; // 建物は時計回りに rot 回転済み → ローカル化は逆回転（数学的+方向）
+    const cL = Math.cos(thL), sL = Math.sin(thL);
+    toLocal = p => [p[0] * cL - p[1] * sL, p[0] * sL + p[1] * cL];
+    toWorld = q => [q[0] * cL + q[1] * sL, -q[0] * sL + q[1] * cL];
+    const qs = sh.pts.map(toLocal);
+    qmin = [Math.min(...qs.map(q => q[0])), Math.min(...qs.map(q => q[1]))];
+    originW = toWorld(qmin); // 基準点（ローカル左下）のワールド座標
+    const shed = isShed(sh);
+    const nV = sh.pts.length;
+    html += `<div class="row"><label>名称</label><input type="text" id="propName" value="${sh.name}"></div>`;
+    // 屋根形状（三角形、または対辺が平行な四角形のみ表示。5角形以上・非平行四角形では欄ごと非表示）
+    if (shedCapableShape(sh)) {
+      html += `<div class="row"><label>屋根形状</label><select id="propRoof">`
+        + `<option value="flat"${shed ? "" : " selected"}>フラット</option>`
+        + `<option value="shed"${shed ? " selected" : ""}>片流れ</option></select></div>`;
+    }
+    if (shed) {
+      const hiE = ((sh.roof.hiEdge % nV) + nV) % nV;
+      html += `<div class="row"><label>高さ(高い側) [m]</label><input type="number" id="propH" value="${sh.height}" step="0.1" min="0.1"></div>`;
+      html += `<div class="row"><label>高さ(低い側) [m]</label><input type="number" id="propH2" value="${sh.roof.lowH}" step="0.1" min="0.1"></div>`;
+      html += `<div class="row"><label>高い側の辺</label><select id="propRoofEdge">`;
+      for (let i = 0; i < nV; i++) {
+        const ok = shedEdgeOK(sh, i); // 四角形は対辺と平行な辺のみ平面になる
+        html += `<option value="${i}"${i === hiE ? " selected" : ""}${ok ? "" : " disabled"}>辺${i + 1}${ok ? "" : "：対辺が非平行"}</option>`;
+      }
+      html += `</select></div>`;
+      // 参考: 勾配（高い辺と、その対辺/対頂点までの水平距離から算出）
+      const d = distPtSeg(sh.pts[(hiE + 2) % nV], sh.pts[hiE], sh.pts[(hiE + 1) % nV]);
+      if (d > 1e-6 && sh.height >= sh.roof.lowH) { // 高低差ゼロ（勾配0）も表示
+        const sl = (sh.height - sh.roof.lowH) / d;
+        html += `<div style="color:#78909c;margin:3px 0">勾配 ${fmt(sl * 10, 1)}/10（${fmt(Math.atan(sl) / RAD, 1)}°）。高い側の辺は図面上でオレンジ表示。</div>`;
+      }
+    } else {
+      html += `<div class="row"><label>高さ [m]</label><input type="number" id="propH" value="${sh.height}" step="0.1" min="0.1"></div>`;
+    }
+    // 下端高さ（オーバーハング: GLから持ち上げた床下端。0=接地）
+    html += `<div class="row"><label>下端高さ [m]</label><input type="number" id="propBase" value="${fmt(bldgBase(sh), 2)}" step="0.1" min="0" title="GLからの床下端の高さ。0より大きいとオーバーハング（宙に浮いた）建物として計算します"></div>`;
+    if (bldgBase(sh) > 0) html += `<div style="color:#78909c;margin:3px 0">オーバーハング: 下端 ${fmt(bldgBase(sh), 1)}m 〜 上端 ${fmt(sh.height, 1)}m。真下は日が当たる想定で計算します。</div>`;
+    html += `<div class="row"><label>基準点(左下) X</label><input type="number" id="propOx" step="0.01" value="${fmt(originW[0], 3)}"></div>`;
+    html += `<div class="row"><label>基準点(左下) Y</label><input type="number" id="propOy" step="0.01" value="${fmt(originW[1], 3)}"></div>`;
+    html += `<div style="color:#78909c;margin:3px 0">頂点座標は基準点（回転後のローカル左下）からの相対値。基準点（ワールド座標）を変更すると建物全体が移動します。</div>`;
+  } else {
+    html += `<div style="margin:2px 0">敷地境界線（面積 ${fmt(Math.abs(polyArea(sh.pts)), 2)}㎡）</div>`;
+  }
+  html += `<div class="row"><label>回転 [°]</label><input type="number" id="propRot" step="1" value="${fmt(sh.rot || 0, 2)}" title="図心を中心に回転（真北方向角と同様、右回り+ / 左回り−）。値の変更で差分だけ回転します"></div>`;
+  html += `<table><tr><td style="color:#78909c">#</td><td style="color:#78909c">X</td><td style="color:#78909c">Y</td><td></td></tr>`;
+  sh.pts.forEach((p, i) => {
+    const q = toLocal ? toLocal(p) : p;
+    const vx = qmin ? q[0] - qmin[0] : q[0];
+    const vy = qmin ? q[1] - qmin[1] : q[1];
+    html += `<tr><td>${i + 1}</td>`
+      + `<td><input type="number" step="0.01" data-vi="${i}" data-ax="0" class="vc" value="${fmt(vx, 3)}"></td>`
+      + `<td><input type="number" step="0.01" data-vi="${i}" data-ax="1" class="vc" value="${fmt(vy, 3)}"></td>`
+      + `<td><button class="vdel" data-vi="${i}" title="頂点削除">×</button></td></tr>`;
+  });
+  html += `</table>`;
+  if (selection.kind === "site" && sh.edges) {
+    html += `<div style="margin:8px 0 3px;font-weight:bold;color:#455a64">境界線種別（辺番号は図面上に表示）</div><table>`;
+    html += `<tr><td><input type="checkbox" id="echkAll" title="全選択/全解除"></td><td style="color:#78909c">辺</td><td style="color:#78909c">長さ</td><td style="color:#78909c">種別</td><td style="color:#78909c">幅員W</td></tr>`;
+    sh.pts.forEach((p, i) => {
+      const q = sh.pts[(i + 1) % sh.pts.length];
+      const e = sh.edges[i];
+      html += `<tr><td><input type="checkbox" class="echk" data-ei="${i}"${siteEdgeSel.has(i) ? " checked" : ""}></td><td>${i + 1}</td><td style="white-space:nowrap">${fmt(dist(p, q), 2)}m</td>`
+        + `<td><select class="etype" data-ei="${i}"><option value="neighbor"${e.type !== "road" ? " selected" : ""}>隣地</option><option value="road"${e.type === "road" ? " selected" : ""}>道路</option></select></td>`
+        + `<td><input type="number" class="ew" data-ei="${i}" value="${e.w}" step="0.1" min="0.5" style="width:56px"${e.type !== "road" ? " disabled" : ""}></td></tr>`;
+    });
+    html += `</table>`;
+    html += `<div style="margin:4px 0 3px;color:#455a64">チェックした辺を一括変更</div>`
+      + `<div class="row" style="gap:4px;flex-wrap:wrap">`
+      + `<select id="ebulkType" title="（変更なし）の項目は変更しません"><option value="">種別（変更なし）</option><option value="neighbor">隣地</option><option value="road">道路</option></select>`
+      + `<input type="number" id="ebulkW" step="0.1" min="0.5" placeholder="幅員W" style="width:70px" title="空欄なら幅員は変更しません">`
+      + `<button id="ebulkApply" class="eapply" title="チェックした辺に適用">☑</button></div>`;
+  }
+  html += `<button class="shpdel">図形を削除</button>`;
+  el.innerHTML = html;
+  el.querySelectorAll(".etype").forEach(sel => {
+    sel.onchange = e => {
+      const ei = +e.target.dataset.ei;
+      pushUndo();
+      sh.edges[ei].type = e.target.value;
+      markStale();
+      refreshUI();
+    };
+  });
+  el.querySelectorAll(".ew").forEach(inp => {
+    inp.onchange = e => {
+      const ei = +e.target.dataset.ei;
+      const v = parseFloat(e.target.value);
+      if (v > 0) { pushUndo(); sh.edges[ei].w = v; markStale(); render(); }
+    };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); }); // Enterで確定
+  });
+  el.querySelectorAll(".echk").forEach(chk => {
+    chk.onchange = e => {
+      const ei = +e.target.dataset.ei;
+      if (e.target.checked) siteEdgeSel.add(ei); else siteEdgeSel.delete(ei);
+      render();
+    };
+  });
+  const echkAll = el.querySelector("#echkAll");
+  if (echkAll) echkAll.onchange = e => {
+    el.querySelectorAll(".echk").forEach(c => { c.checked = e.target.checked; const ei = +c.dataset.ei; if (e.target.checked) siteEdgeSel.add(ei); else siteEdgeSel.delete(ei); });
+    render();
+  };
+  const ebulkApply = el.querySelector("#ebulkApply");
+  const ebulkType = el.querySelector("#ebulkType"), ebulkW = el.querySelector("#ebulkW");
+  if (ebulkType) ebulkType.onchange = () => {
+    // 隣地に一括変更する場合は幅員を入力不可に（幅員は道路のみの属性）
+    const dis = ebulkType.value === "neighbor";
+    ebulkW.disabled = dis;
+    if (dis) ebulkW.value = "";
+  };
+  if (ebulkW) ebulkW.addEventListener("keydown", e => { if (e.key === "Enter") ebulkApply.click(); }); // Enterで適用
+  if (ebulkApply) ebulkApply.onclick = () => {
+    const eis = [...el.querySelectorAll(".echk")].filter(c => c.checked).map(c => +c.dataset.ei);
+    if (!eis.length) { alert("辺が選択されていません"); return; }
+    const nt = ebulkType.value;      // "" なら種別変更なし
+    const wv = parseFloat(ebulkW.value); // NaN なら幅員変更なし
+    const setW = nt !== "neighbor" && isFinite(wv) && wv > 0;
+    if (!nt && !setW) { alert("変更する項目（種別または幅員）を指定してください"); return; }
+    pushUndo(); // 一括変更をまとめて1操作
+    for (const ei of eis) {
+      if (nt) sh.edges[ei].type = nt;
+      if (setW) sh.edges[ei].w = wv;
+    }
+    siteEdgeSel.clear(); // 一括変更後は選択状態を解除
+    markStale();
+    render();
+    refreshUI();
+  };
+  if (selection.kind === "bldg") {
+    $("propName").onchange = e => { sh.name = e.target.value; renderShapeList(); saveLocal(); };
+    $("propH").onchange = e => {
+      const v = parseFloat(e.target.value);
+      if (!(v > 0)) return;
+      if (isShed(sh) && v < sh.roof.lowH) { alert("高い側の高さは低い側以上としてください"); e.target.value = sh.height; return; }
+      if (v <= bldgBase(sh)) { alert("上端高さは下端高さより大きくしてください"); e.target.value = sh.height; return; }
+      pushUndo(); sh.height = v; lastHeight = v; markStale(); renderShapeList(); renderPropPanel(); render();
+    };
+    // 下端高さ（オーバーハング）: 0以上、かつ最も低い屋根高さ未満
+    $("propBase").onchange = e => {
+      const v = parseFloat(e.target.value);
+      if (isNaN(v) || v < 0) { e.target.value = fmt(bldgBase(sh), 2); return; }
+      if (v >= bldgMinH(sh)) { alert("下端高さは（最も低い）上端高さより小さくしてください"); e.target.value = fmt(bldgBase(sh), 2); return; }
+      pushUndo(); sh.base = v > 0 ? v : 0; markStale(); renderShapeList(); renderPropPanel(); render();
+    };
+    // 屋根形状（フラット⇔片流れ）
+    const roofSel = $("propRoof");
+    if (roofSel) roofSel.onchange = e => {
+      if (e.target.value === "shed") {
+        const e0 = firstShedEdge(sh);
+        if (e0 < 0) { // 対辺が平行な辺が無い一般四角形は平面にできない
+          alert("この四角形は対辺が平行でないため片流れ屋根（1枚の平面）にできません。\n長方形・平行四辺形・台形にするか、三角形にしてください。");
+          e.target.value = "flat"; return;
+        }
+        pushUndo();
+        // フラット→片流れ: 高い側・低い側とも現在の全体高さで初期化（元の高さ=低い側）
+        sh.roof = { type: "shed", hiEdge: e0, lowH: sh.height };
+      } else {
+        pushUndo();
+        // 片流れ→フラット: 低い側の高さを全体の高さに採用
+        sh.height = sh.roof.lowH;
+        lastHeight = sh.height;
+        delete sh.roof;
+      }
+      markStale(); renderShapeList(); renderPropPanel(); render();
+    };
+    const roofEdge = $("propRoofEdge");
+    if (roofEdge) roofEdge.onchange = e => {
+      const ei = parseInt(e.target.value, 10) || 0;
+      if (!shedEdgeOK(sh, ei)) { alert("選んだ辺は対辺と平行でないため屋根が平面になりません。対辺が平行な辺を選んでください。"); e.target.value = ((sh.roof.hiEdge % sh.pts.length) + sh.pts.length) % sh.pts.length; return; }
+      pushUndo();
+      sh.roof.hiEdge = ei;
+      markStale(); renderPropPanel(); render();
+    };
+    const propH2 = $("propH2");
+    if (propH2) propH2.onchange = e => {
+      const v = parseFloat(e.target.value);
+      if (!(v > 0)) { e.target.value = sh.roof.lowH; return; }
+      if (v > sh.height) { alert("低い側の高さは高い側以下としてください"); e.target.value = sh.roof.lowH; return; }
+      if (v <= bldgBase(sh)) { alert("低い側の高さは下端高さより大きくしてください"); e.target.value = sh.roof.lowH; return; }
+      pushUndo(); sh.roof.lowH = v; markStale(); renderShapeList(); renderPropPanel(); render();
+    };
+    // 基準点（ワールド座標）の変更 → 建物全体を平行移動
+    const moveOrigin = () => {
+      const nx2 = parseFloat($("propOx").value), ny2 = parseFloat($("propOy").value);
+      if (isNaN(nx2) || isNaN(ny2)) return;
+      const dx = nx2 - originW[0], dy = ny2 - originW[1];
+      if (Math.abs(dx) < 1e-12 && Math.abs(dy) < 1e-12) return;
+      pushUndo();
+      for (const p of sh.pts) { p[0] += dx; p[1] += dy; }
+      markStale();
+      render();
+      renderPropPanel();
+    };
+    $("propOx").onchange = moveOrigin;
+    $("propOy").onchange = moveOrigin;
+  }
+  // 回転（図心中心・真北方向角と同様に右回り+、現在角との差分だけ回転を適用）
+  $("propRot").onchange = e => {
+    const v = parseFloat(e.target.value);
+    if (isNaN(v)) { e.target.value = fmt(sh.rot || 0, 2); return; }
+    const th = -(v - (sh.rot || 0)) * RAD; // 右回り(時計回り)を正とする
+
+    if (Math.abs(th) < 1e-12) return;
+    pushUndo();
+    const c = centroid(sh.pts);
+    const co = Math.cos(th), si = Math.sin(th);
+    for (const p of sh.pts) {
+      const dx = p[0] - c[0], dy = p[1] - c[1];
+      p[0] = c[0] + dx * co - dy * si;
+      p[1] = c[1] + dx * si + dy * co;
+    }
+    sh.rot = v;
+    markStale();
+    render();
+    renderPropPanel();
+  };
+  el.querySelectorAll(".vc").forEach(inp => {
+    inp.onchange = e => {
+      const vi = +e.target.dataset.vi, ax = +e.target.dataset.ax;
+      const v = parseFloat(e.target.value);
+      if (!isNaN(v)) {
+        pushUndo();
+        if (toLocal) { // 建物: ローカル座標（回転考慮）→ワールド変換
+          const q = toLocal(sh.pts[vi]);
+          q[ax] = qmin[ax] + v;
+          sh.pts[vi] = toWorld(q);
+        } else {
+          sh.pts[vi][ax] = v;
+        }
+        if (selection.kind === "bldg") enforceShedPlanar(sh); // 四角形の片流れが平面を保てるか是正
+        markStale();
+        render();
+        renderPropPanel(); // 基準点が変わる可能性があるため再表示
+      }
+    };
+  });
+  el.querySelectorAll(".vdel").forEach(btn => {
+    btn.onclick = e => {
+      const vi = +e.target.dataset.vi;
+      if (sh.pts.length <= 3) { alert("頂点は3点未満にできません"); return; }
+      pushUndo();
+      sh.pts.splice(vi, 1);
+      if (sh.edges) sh.edges.splice(vi, 1);
+      if (selection.kind === "bldg") { // 3/4頂点になった場合は元の高さを低い側とする片流れに（>4は屋根破棄）
+        const r = normalizeRoof(sh, true);
+        if (r === "reset") $("hint").textContent = "頂点数が変わったため屋根をフラットに戻しました";
+      }
+      selection.vi = null;
+      markStale();
+      refreshUI();
+    };
+  });
+  el.querySelector(".shpdel").onclick = () => deleteSelected();
+}
+
+// ---------------- ファイルI/O ----------------
+$("btnDxf").onclick = () => $("fileDxf").click();
+$("fileDxf").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const parsed = parseDXF(rd.result);
+      if (!parsed.segs.length) { alert("DXFから線分を読み取れませんでした（対応: LINE/POLYLINE/LWPOLYLINE/CIRCLE/ARC/INSERT）"); return; }
+      dxf.raw = parsed;
+      dxf.name = f.name;
+      dxf.skipped = parsed.skipped;
+      // 単位の自動推定
+      const bb = bboxOf(parsed.segs.map(s => s));
+      const w = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0);
+      $("setUnit").value = w > 2000 ? "0.001" : "1";
+      applyDxfScale();
+      $("dxfInfo").textContent = `${f.name}: ${dxf.segs.length}線分` + (parsed.skipped ? ` (未対応${parsed.skipped}件をスキップ)` : "");
+      zoomFit();
+    } catch (err) {
+      alert("DXF読込エラー: " + err.message);
+    }
+  };
+  rd.readAsText(f);
+  e.target.value = "";
+};
+$("btnDxfClear").onclick = () => {
+  dxf.raw = null; dxf.segs = []; dxf.snapPts = []; dxf.midPts = []; dxfPath = null; dxf.name = "";
+  $("dxfInfo").textContent = "";
+  render();
+};
+$("setUnit").onchange = applyDxfScale;
+$("setDxfVis").onchange = render;
+$("setFill").onchange = render;
+
+$("btnSave").onclick = () => {
+  const data = projectJSON();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+  a.download = "hikage-project.json";
+  a.click();
+};
+$("btnOpen").onclick = () => $("fileJson").click();
+$("fileJson").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { loadProject(JSON.parse(rd.result)); }
+    catch (err) { alert("読込エラー: " + err.message); }
+  };
+  rd.readAsText(f);
+  e.target.value = "";
+};
+function projectJSON() {
+  return JSON.stringify({
+    version: 1,
+    settings: {
+      lat: $("setLat").value, lon: $("setLon").value, north: $("setNorth").value, hm: $("setHm").value,
+      range: $("setRange").value, reg: $("setReg").value, iso: $("setIso").value,
+      dt: $("setDt").value, pitch: $("setPitch").value,
+      date: $("setDate").value, timeBase: $("setTimeBase").value
+    },
+    site: model.site, buildings: model.buildings, bldgCounter, lastHeight
+  });
+}
+function loadProject(d) {
+  model.site = d.site || null;
+  model.buildings = d.buildings || [];
+  if (model.site) {
+    // CCW正規化（辺属性の対応関係も維持）
+    if (polyArea(model.site.pts) < 0) {
+      model.site.pts.reverse();
+      if (Array.isArray(model.site.edges)) {
+        const n = model.site.pts.length, old = model.site.edges;
+        model.site.edges = model.site.pts.map((_, j) => old[(n - 2 - j + n) % n]);
+      }
+    }
+    const n = model.site.pts.length;
+    if (!Array.isArray(model.site.edges) || model.site.edges.length !== n)
+      model.site.edges = model.site.pts.map(() => ({ type: "neighbor", w: 4 }));
+  }
+  for (const b of model.buildings) {
+    // CCW正規化（片流れ屋根の辺番号も反転後のインデックスへ再対応）
+    if (polyArea(b.pts) < 0) {
+      b.pts.reverse();
+      if (b.roof && b.roof.type === "shed") {
+        const n = b.pts.length;
+        b.roof.hiEdge = ((n - 2 - b.roof.hiEdge) % n + n) % n;
+      }
+    }
+    if (b.roof && !roofCapable(b)) delete b.roof; // 片流れは3/4頂点のみ
+    if (b.roof && b.roof.type === "shed") normalizeRoof(b, false); // 四角形が平面を保てるか検証（非平面なら是正/破棄）
+    if (!(b.base > 0)) delete b.base; else if (b.base >= bldgMinH(b)) b.base = 0; // 下端高さの範囲チェック
+  }
+  bldgCounter = d.bldgCounter || model.buildings.length;
+  lastHeight = d.lastHeight || 10;
+  if (d.settings) {
+    $("setLat").value = d.settings.lat; $("setNorth").value = d.settings.north;
+    if (d.settings.lon != null) $("setLon").value = d.settings.lon;
+    $("setHm").value = d.settings.hm; $("setRange").value = d.settings.range;
+    $("setReg").value = d.settings.reg; $("setIso").value = d.settings.iso;
+    $("setDt").value = d.settings.dt; $("setPitch").value = d.settings.pitch;
+    if (d.settings.date) $("setDate").value = d.settings.date;
+    if (d.settings.timeBase) $("setTimeBase").value = d.settings.timeBase;
+    syncPresetUI(); syncHmUI(); syncTimeBaseUI(); // プリセット/測定面高さ/時刻基準のUI状態を復元値に同期
+  }
+  clearSel(); calc = null; needRecalc = false;
+  $("staleBanner").style.display = "none";
+  renderResults();
+  refreshUI();
+  zoomFit();
+}
+$("btnPng").onclick = () => {
+  const a = document.createElement("a");
+  a.href = cv.toDataURL("image/png");
+  a.download = "hikage.png";
+  a.click();
+};
+// ---------------- DXF書き出し ----------------
+// Douglas-Peucker簡略化（ラスタ由来のギザギザ線を軽量化）
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let maxD = 0, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = distPtSeg(pts[i], pts[a], pts[b]);
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > eps && idx > 0) {
+      keep[idx] = 1;
+      stack.push([a, idx], [idx, b]);
+    }
+  }
+  const out = [];
+  for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]);
+  return out;
+}
+$("btnDxfOut").onclick = () => exportDXF();
+function exportDXF() {
+  if (!model.site && !model.buildings.length) { alert("出力する図形がありません"); return; }
+  const u = 1 / parseFloat($("setUnit").value); // m → 図面単位（mm選択時は×1000）
+  const L = [];
+  const num = v => String(Math.round(v * u * 1000) / 1000);
+  function pline(pts, layer, color, closed) {
+    L.push("0", "POLYLINE", "8", layer, "62", String(color), "66", "1", "70", closed ? "1" : "0");
+    for (const p of pts) L.push("0", "VERTEX", "8", layer, "10", num(p[0]), "20", num(p[1]), "30", "0");
+    L.push("0", "SEQEND");
+  }
+  // 非ASCII（日本語等）はAutoCAD系が解釈できる \U+XXXX エスケープにしてASCIIのみで出力（文字化け防止）
+  function dxfStr(str) {
+    let out = "";
+    for (const ch of str) {
+      const cp = ch.codePointAt(0);
+      out += cp > 127 ? "\\U+" + cp.toString(16).toUpperCase().padStart(4, "0") : ch;
+    }
+    return out;
+  }
+  function text(str, p, hM, layer, color) {
+    L.push("0", "TEXT", "8", layer, "62", String(color), "10", num(p[0]), "20", num(p[1]), "30", "0", "40", num(hM), "1", dxfStr(str));
+  }
+  function circle(c, r, layer, color) {
+    L.push("0", "CIRCLE", "8", layer, "62", String(color), "10", num(c[0]), "20", num(c[1]), "30", "0", "40", num(r));
+  }
+  L.push("0", "SECTION", "2", "ENTITIES");
+  const TXT = 1.2; // 文字高さ[m]
+  if (model.site) {
+    pline(model.site.pts, "SITE", 7, true);
+    const sp = model.site.pts, n = sp.length;
+    if (model.site.edges) {
+      const ws = sp.map((_, i) => (model.site.edges[i] && model.site.edges[i].type === "road" && model.site.edges[i].w > 0) ? model.site.edges[i].w : 0);
+      for (let i = 0; i < n; i++) {
+        if (!(ws[i] > 0)) continue;
+        const e = model.site.edges[i];
+        pline(offsetEdgeSeg(sp, ws, i), "ROAD", 8, false); // 対岸線（道路×道路=交点まで延長 / 隣地側=垂線の足）
+        const A = sp[i], B = sp[(i + 1) % n];
+        const Ln = dist(A, B);
+        const nx_ = (B[1] - A[1]) / Ln, ny_ = -(B[0] - A[0]) / Ln;
+        text(`道路 W=${fmt(e.w, 1)}m`, [(A[0] + B[0]) / 2 + nx_ * e.w / 2, (A[1] + B[1]) / 2 + ny_ * e.w / 2], TXT, "ROAD", 8);
+      }
+    }
+  }
+  { // みなし敷地境界線（計算結果に依存せず出力）
+    const miX = minashiInfo();
+    if (miX && miX.any) {
+      const mp = miX.pts, mn = mp.length;
+      for (let i = 0; i < mn; i++) {
+        if (miX.segDraw[i]) pline([mp[i], mp[(i + 1) % mn]], "MINASHI", 1, false);
+      }
+    }
+  }
+  for (const b of model.buildings) {
+    pline(b.pts, "BLDG", 7, true);
+    text(`${b.name} H=${heightLabelFull(b)}`, centroid(b.pts), TXT, "BLDG", 7);
+  }
+  if (calc) {
+    const showHourly = $("setShowHourly").checked;
+    const showHalf = $("setHalf").checked;
+    const showIso = $("setShowIso").checked;
+    const isoShow = $("setIso").value.split(",").map(s => parseFloat(s.trim())).filter(v => v > 0);
+    const regArr = $("setReg").value ? $("setReg").value.split(",").map(Number) : [];
+    if (showHourly) for (const hh of calc.hourly) {
+      if (hh.isHalf && !showHalf) continue;
+      // 時刻ごとにレイヤ分け（例: SHADOW_HOUR_0800 / SHADOW_30MIN_0830）
+      const suffix = String(Math.floor(hh.h)).padStart(2, "0") + (hh.isHalf ? "30" : "00");
+      const layer = (hh.isHalf ? "SHADOW_30MIN_" : "SHADOW_HOUR_") + suffix;
+      for (const ln of hh.outlines) pline(rdp(ln, 0.12), layer, 5, false);
+      if (hh.label) text(hh.text, hh.label, TXT, layer, 5);
+    }
+    if (showIso) for (const c of calc.contours) {
+      const isReg = regArr.includes(c.level);
+      if (!isoShow.includes(c.level) && !isReg) continue;
+      // 時間ごとにレイヤ分け（例: ISO_20 / ISO_REG_25。値×10で小数点を除去）
+      const layer = (isReg ? "ISO_REG_" : "ISO_") + Math.round(c.level * 10);
+      const col = isReg ? 1 : 3;
+      for (const ln of c.lines) pline(rdp(ln, 0.08), layer, col, false);
+      let best = null;
+      for (const ln of c.lines) if (!best || ln.length > best.length) best = ln;
+      if (best && best.length > 3) text(`${fmt(c.level, 1)}h`, best[Math.floor(best.length / 2)], TXT, layer, col);
+    }
+    if (calc.offsetLines) {
+      for (const ln of calc.offsetLines.l5) pline(rdp(ln, 0.05), "REG_5M", 3, false);
+      for (const ln of calc.offsetLines.l10) pline(rdp(ln, 0.05), "REG_10M", 6, false);
+    }
+  }
+  { // 真北記号（コンパス）: 図形の左上外側に配置。矢印は真北方向、Nラベル付き
+    const allPts = [];
+    if (model.site) allPts.push(model.site.pts);
+    for (const b of model.buildings) allPts.push(b.pts);
+    const ext = bboxOf(allPts);
+    const th = parseFloat($("setNorth").value || "0") * RAD; // +Yから時計回り（東振れ+）
+    const N = [Math.sin(th), Math.cos(th)];  // 図面上の真北（+Yが上）
+    const P = [N[1], -N[0]];                 // 東（真北を時計回り90°）
+    const span = Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0, 1);
+    const U = Math.min(Math.max(span * 0.1, 3), 40);   // 記号の基準サイズ[m]
+    const cc = [ext.x0 - U * 2, ext.y1 + U * 2];       // 記号中心（左上外側）
+    const NC = 5; // 色（青系）
+    circle(cc, U, "NORTH", NC);
+    const tail = [cc[0] - N[0] * U * 0.9, cc[1] - N[1] * U * 0.9];
+    const tip = [cc[0] + N[0] * U * 1.25, cc[1] + N[1] * U * 1.25];
+    pline([tail, tip], "NORTH", NC, false);            // 矢の軸
+    const hb = [tip[0] - N[0] * U * 0.45, tip[1] - N[1] * U * 0.45];
+    pline([[hb[0] + P[0] * U * 0.22, hb[1] + P[1] * U * 0.22], tip, [hb[0] - P[0] * U * 0.22, hb[1] - P[1] * U * 0.22]], "NORTH", NC, false); // 矢じり
+    const lp = [tip[0] + N[0] * (TXT * 1.2) - TXT * 0.45, tip[1] + N[1] * (TXT * 1.2) - TXT * 0.5];
+    text("N", lp, TXT, "NORTH", NC);                   // 真北ラベル
+  }
+  L.push("0", "ENDSEC", "0", "EOF");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([L.join("\r\n")], { type: "application/dxf" }));
+  a.download = "hikage.dxf";
+  a.click();
+}
+$("btnNew").onclick = () => {
+  if (!confirm("すべての図形と計算結果をクリアします。よろしいですか？")) return;
+  pushUndo();
+  model.site = null; model.buildings = []; clearSel(); calc = null;
+  bldgCounter = 0;
+  $("staleBanner").style.display = "none";
+  renderResults();
+  refreshUI();
+  saveLocal();
+};
+
+// ---------------- ボタン・設定 ----------------
+$("btnSelect").onclick = () => setMode("select");
+$("btnSite").onclick = () => setMode("drawSite");
+$("btnBldg").onclick = () => setMode("drawBldg");
+$("btnRect").onclick = () => setMode("drawRect");
+$("btnPolyN").onclick = () => {
+  const n = parseInt(prompt("辺数 (3〜24)", String(polyNSides)) || "0", 10);
+  if (!(n >= 3 && n <= 24)) return;
+  polyNSides = n;
+  setMode("drawPolyN");
+};
+function startOp(op) {
+  if (!selection || !selShape()) { alert(op === "copy" ? "複写する建物を選択してください" : "移動する図形を選択してください"); return; }
+  let targets;
+  if (selection.kind === "site") {
+    if (op === "copy") { alert("複写できるのは建物のみです"); return; }
+    targets = ["site"];
+  } else {
+    targets = selBldgs.length ? [...selBldgs] : [selection.index];
+  }
+  opState = { op, targets, base: null };
+  setMode("op");
+  cv.style.cursor = op === "copy" ? "copy" : "move";
+  const n = selection.kind === "site" ? 1 : targets.length;
+  const cnt = n > 1 ? `（${n}棟）` : "";
+  $("hint").textContent = (op === "copy" ? "複写" : "移動") + cnt + ": 基点をクリック（スナップ有効）";
+}
+$("btnCopy").onclick = () => startOp("copy");
+$("btnMove").onclick = () => startOp("move");
+$("btnCalc").onclick = () => runCalc();
+$("btnFit").onclick = () => zoomFit();
+$("btnUndo").onclick = () => undo();
+$("setPreset").onchange = e => {
+  if (!e.target.value) { $("setLat").disabled = false; return; } // 手動入力時のみ緯度を編集可能
+  const [lat, rng] = e.target.value.split(",");
+  const changed = $("setLat").value !== lat;
+  $("setLat").value = lat;
+  $("setLat").disabled = true;
+  $("setRange").value = rng === "9-15" ? "9,15" : "8,16";
+  if (changed) markStale();
+};
+// 都市プリセットのUI状態を現在の緯度に合わせる（プロジェクト読込時）
+function syncPresetUI() {
+  const lat = $("setLat").value;
+  let hit = "";
+  for (const op of $("setPreset").options) {
+    if (op.value && Math.abs(parseFloat(op.value.split(",")[0]) - parseFloat(lat)) < 1e-6) { hit = op.value; break; }
+  }
+  $("setPreset").value = hit;
+  $("setLat").disabled = !!hit;
+}
+// 測定面高さ: 1.5m/4mは固定値（入力不可）、「（手動入力）」選択時のみ数値入力可
+$("setHmSel").onchange = () => {
+  const v = $("setHmSel").value;
+  if (v === "custom") { $("setHm").disabled = false; return; }
+  $("setHm").disabled = true;
+  if (parseFloat($("setHm").value) !== parseFloat(v)) { $("setHm").value = v; markStale(); }
+};
+function syncHmUI() {
+  const hm = parseFloat($("setHm").value);
+  const sel = hm === 1.5 ? "1.5" : hm === 4 ? "4" : "custom";
+  $("setHmSel").value = sel;
+  $("setHm").disabled = sel !== "custom";
+}
+// 時刻基準に応じて経度入力を有効化（中央標準時のときのみ使用）
+function syncTimeBaseUI() {
+  $("setLon").disabled = $("setTimeBase").value !== "standard";
+}
+$("setTimeBase").addEventListener("change", syncTimeBaseUI);
+syncTimeBaseUI();
+// 再計算が必要な条件（結果クリア + メッセージ）
+for (const id of ["setLat", "setLon", "setNorth", "setHm", "setRange", "setDt", "setPitch", "setDate", "setTimeBase"]) {
+  $(id).addEventListener("change", () => markStale());
+}
+$("setNorth").addEventListener("input", () => render()); // コンパスをリアルタイム更新
+// 規制値: 保存済みグリッドから判定・表示のみ更新（再計算しない）
+$("setReg").addEventListener("change", () => {
+  if (calc) { computeVerdict(); renderResults(); }
+  render();
+  saveLocal();
+});
+// 等時間線リスト: 未計算レベルのみ保存済みグリッドから追加抽出（再計算しない）
+$("setIso").addEventListener("change", () => {
+  if (calc) {
+    const want = $("setIso").value.split(",").map(s => parseFloat(s.trim())).filter(v => v > 0);
+    const g = calc.grid;
+    for (const lv of want) {
+      if (!calc.contours.some(c => Math.abs(c.level - lv) < 1e-9)) {
+        calc.contours.push({ level: lv, lines: marchingSquares(g.dur, g.nx, g.ny, g.x0c, g.y0c, g.pitch, lv) });
+      }
+    }
+    calc.contours.sort((a, b) => a.level - b.level);
+  }
+  render();
+  saveLocal();
+});
+// 表示のみの切替（再計算しない）
+for (const id of ["setHalf", "setShowHourly", "setShowIso", "setShowNG"]) {
+  $(id).addEventListener("change", () => render());
+}
+function zoomFit() {
+  const all = [];
+  if (dxf.segs.length && $("setDxfVis").checked) for (const s of dxf.segs) all.push(s);
+  if (model.site) all.push(model.site.pts);
+  for (const b of model.buildings) all.push(b.pts);
+  if (calc && calc.grid) all.push([[calc.grid.ext.x0, calc.grid.ext.y0], [calc.grid.ext.x1, calc.grid.ext.y1]]);
+  const bb = bboxOf(all);
+  if (!bb) return;
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(1, bb.x1 - bb.x0), h = Math.max(1, bb.y1 - bb.y0);
+  view.scale = Math.min(r.width / w, r.height / h) * 0.85;
+  view.cx = (bb.x0 + bb.x1) / 2;
+  view.cy = (bb.y0 + bb.y1) / 2;
+  render();
+}
+
+// ---------------- 3Dビュー ----------------
+// 2D線分交点のパラメータt（P→Q上、区間外・平行はnull）
+function segIntParam(P, Q, R, S) {
+  const d1x = Q[0] - P[0], d1y = Q[1] - P[1], d2x = S[0] - R[0], d2y = S[1] - R[1];
+  const den = d1x * d2y - d1y * d2x;
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((R[0] - P[0]) * d2y - (R[1] - P[1]) * d2x) / den;
+  const u = ((R[0] - P[0]) * d1y - (R[1] - P[1]) * d1x) / den;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return t;
+}
+// 単純多角形の耳切り三角形分割（CCW前提・凹形状対応）
+function triangulatePoly(pts) {
+  const n = pts.length;
+  if (n < 3) return [];
+  const idx = [];
+  for (let i = 0; i < n; i++) idx.push(i);
+  const tris = [];
+  const inTri = (p, A, B, C) =>
+    (B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]) >= -1e-12 &&
+    (C[0] - B[0]) * (p[1] - B[1]) - (C[1] - B[1]) * (p[0] - B[0]) >= -1e-12 &&
+    (A[0] - C[0]) * (p[1] - C[1]) - (A[1] - C[1]) * (p[0] - C[0]) >= -1e-12;
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 5000) {
+    let cut = false;
+    for (let i = 0; i < idx.length; i++) {
+      const a = idx[(i + idx.length - 1) % idx.length], b = idx[i], c = idx[(i + 1) % idx.length];
+      const A = pts[a], B = pts[b], C = pts[c];
+      if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) <= 1e-12) continue; // 凹頂点
+      let ok = true;
+      for (const j of idx) {
+        if (j === a || j === b || j === c) continue;
+        if (inTri(pts[j], A, B, C)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      tris.push([a, b, c]);
+      idx.splice(i, 1);
+      cut = true;
+      break;
+    }
+    if (!cut) break;
+  }
+  if (idx.length >= 3) for (let i = 1; i + 1 < idx.length; i++) tris.push([idx[0], idx[i], idx[i + 1]]);
+  return tris;
+}
+const v3 = { yaw: -0.55, pitch: 0.85, zoom: 1, panX: 0, panY: 0, visible: false };
+const cv3 = $("cv3");
+const ctx3 = cv3.getContext("2d");
+function set3D(vis) {
+  v3.visible = vis;
+  const w = $("view3d");
+  w.style.display = vis ? "block" : "none";
+  $("btn3d").classList.toggle("active", vis); // 表示メニューと連動
+  if (vis) {
+    // 初回表示時にleft/top基準へ切替（CSSリサイズのハンドル操作が自然な方向になる）
+    if (!w.dataset.pinned) {
+      const pr = w.parentElement.getBoundingClientRect();
+      const r = w.getBoundingClientRect();
+      w.style.left = (r.left - pr.left) + "px";
+      w.style.top = (r.top - pr.top) + "px";
+      w.style.width = r.width + "px";
+      w.style.height = r.height + "px";
+      w.style.right = "auto"; w.style.bottom = "auto";
+      w.dataset.pinned = "1";
+    }
+    resize3D(); render3D();
+  }
+}
+// ウィンドウサイズ変更で3Dビューを再スケーリング
+new ResizeObserver(() => { if (v3.visible) { resize3D(); render3D(); } }).observe($("view3d"));
+// 上部バーのドラッグで3Dビューを移動（プロパティポップアップと同様）
+(function () {
+  let pd = null;
+  const head = $("v3head"), w = $("view3d");
+  head.addEventListener("pointerdown", e => {
+    pd = { x: e.clientX, y: e.clientY, left: w.offsetLeft, top: w.offsetTop };
+    try { head.setPointerCapture(e.pointerId); } catch (err) { }
+  });
+  head.addEventListener("pointermove", e => {
+    if (!pd) return;
+    const pr = w.parentElement.getBoundingClientRect();
+    const L = Math.max(0, Math.min(pd.left + e.clientX - pd.x, pr.width - w.offsetWidth));
+    const T = Math.max(0, Math.min(pd.top + e.clientY - pd.y, pr.height - w.offsetHeight));
+    w.style.left = L + "px"; w.style.top = T + "px";
+  });
+  head.addEventListener("pointerup", () => { pd = null; });
+})();
+$("btn3d").onclick = () => set3D(!v3.visible);
+$("v3close").onclick = () => set3D(false);
+function resize3D() {
+  const w = $("view3d");
+  // 親領域からはみ出さないよう位置をクランプ（ウィンドウ縮小時対策）
+  if (w.dataset.pinned) {
+    const pr = w.parentElement.getBoundingClientRect();
+    const wr = w.getBoundingClientRect();
+    const L = Math.max(0, Math.min(parseFloat(w.style.left) || 0, pr.width - wr.width));
+    const T = Math.max(0, Math.min(parseFloat(w.style.top) || 0, pr.height - wr.height));
+    w.style.left = L + "px"; w.style.top = T + "px";
+  }
+  const r = w.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cv3.width = Math.round(r.width * dpr);
+  cv3.height = Math.round(r.height * dpr);
+}
+function render3D() {
+  if (!v3.visible) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv3.width, H = cv3.height; // デバイスpx
+  ctx3.setTransform(1, 0, 0, 1, 0, 0);
+  const grad = ctx3.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#e3f0f7"); grad.addColorStop(1, "#f6f9fb");
+  ctx3.fillStyle = grad;
+  ctx3.fillRect(0, 0, W, H);
+  const all = [];
+  if (model.site) all.push(model.site.pts);
+  for (const b of model.buildings) all.push(b.pts);
+  if (!all.length) {
+    ctx3.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx3.fillStyle = "#90a4ae"; ctx3.font = "12px sans-serif"; ctx3.textAlign = "center";
+    ctx3.fillText("図形がありません", W / dpr / 2, H / dpr / 2);
+    return;
+  }
+  const bb = bboxOf(all);
+  const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+  const maxH = Math.max(1, ...model.buildings.map(b => b.height), 1);
+  const span = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, maxH) * 1.15 + 4;
+  const scale = Math.min(W, H) / span * 0.72 * v3.zoom;
+  const cyaw = Math.cos(v3.yaw), syaw = Math.sin(v3.yaw);
+  const cp = Math.cos(v3.pitch), sp2 = Math.sin(v3.pitch);
+  function proj(x, y, z) {
+    const dx = x - cx, dy = y - cy;
+    const rx = dx * cyaw + dy * syaw;
+    const ry = -dx * syaw + dy * cyaw;
+    return [W / 2 + v3.panX + rx * scale, H * 0.60 + v3.panY - (ry * sp2 + z * cp) * scale, -ry * cp + z * sp2];
+  }
+  function fillPoly3(vertsS, fill, stroke) {
+    ctx3.beginPath();
+    for (let i = 0; i < vertsS.length; i++) {
+      const s = vertsS[i];
+      if (i === 0) ctx3.moveTo(s[0], s[1]); else ctx3.lineTo(s[0], s[1]);
+    }
+    ctx3.closePath();
+    if (fill) { ctx3.fillStyle = fill; ctx3.fill(); }
+    if (stroke) { ctx3.strokeStyle = stroke; ctx3.lineWidth = dpr; ctx3.stroke(); }
+  }
+  // 地面: 敷地 + 道路帯（この後の建物ラスタが手前に上書き）
+  if (model.site) {
+    if (model.site.edges) {
+      const sp = model.site.pts, n = sp.length;
+      const ws = sp.map((_, i) => (model.site.edges[i] && model.site.edges[i].type === "road" && model.site.edges[i].w > 0) ? model.site.edges[i].w : 0);
+      if (ws.some(w => w > 0)) {
+        for (let i = 0; i < n; i++) {
+          if (!(ws[i] > 0)) continue;
+          const j = (i + 1) % n;
+          const [oA, oB] = offsetEdgeSeg(sp, ws, i);
+          fillPoly3([proj(sp[i][0], sp[i][1], 0), proj(sp[j][0], sp[j][1], 0),
+            proj(oB[0], oB[1], 0), proj(oA[0], oA[1], 0)],
+            "rgba(176,190,197,0.45)", "#b0bec5");
+        }
+      }
+    }
+    fillPoly3(model.site.pts.map(p => proj(p[0], p[1], 0)), "rgba(200,230,201,0.6)", "#2e7d32");
+  }
+  // ---- 建物: Zバッファレンダリング（陰面・陰線処理。重なった建物はピクセル単位で結合表示）
+  const img = ctx3.getImageData(0, 0, W, H);
+  const px = img.data;
+  const zb = new Float32Array(W * H).fill(-1e30);
+  const zEps = span * 0.006 + 0.02;
+  const lineW = Math.max(1, Math.round(dpr));
+  function rasterTri(a, b, c, r, g, bl) {
+    const minX = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+    const maxX = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+    const minY = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+    const maxY = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+    const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    if (Math.abs(d) < 1e-12) return;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
+        if (w0 < -1e-6) continue;
+        const w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+        if (w1 < -1e-6 || w0 + w1 > 1 + 1e-6) continue;
+        const z = w0 * a[2] + w1 * b[2] + (1 - w0 - w1) * c[2];
+        const i = y * W + x;
+        if (z <= zb[i]) continue;
+        zb[i] = z;
+        const o = i * 4;
+        px[o] = r; px[o + 1] = g; px[o + 2] = bl; px[o + 3] = 255;
+      }
+    }
+  }
+  function rasterLine(a, b, r, g, bl, bias) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      const x0 = Math.round(a[0] + (b[0] - a[0]) * t);
+      const y0 = Math.round(a[1] + (b[1] - a[1]) * t);
+      const z = a[2] + (b[2] - a[2]) * t + bias;
+      for (let wy = 0; wy < lineW; wy++) {
+        for (let wx = 0; wx < lineW; wx++) {
+          const x = x0 + wx, y = y0 + wy;
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const i = y * W + x;
+          if (z < zb[i]) continue; // 陰線処理
+          const o = i * 4;
+          px[o] = r; px[o + 1] = g; px[o + 2] = bl; px[o + 3] = 255;
+        }
+      }
+    }
+  }
+  const viewDir = [syaw * cp, -cyaw * cp, sp2];
+  for (const b of model.buildings) {
+    const pts = b.pts, hs = vertexHeights(b), bs = bldgBase(b);
+    // 側面（下端 bs 〜 頂点ごとの上端 hs[i]。オーバーハングは bs>0）
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      const A = pts[i], B = pts[j];
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (L < 1e-9) continue;
+      const nx_ = (B[1] - A[1]) / L, ny_ = -(B[0] - A[0]) / L;
+      const facing = nx_ * viewDir[0] + ny_ * viewDir[1];
+      if (facing <= 0) continue; // 裏面
+      const side = nx_ * (-viewDir[1]) + ny_ * viewDir[0];
+      const br = 255 * (0.55 + 0.28 * Math.max(0, facing) + 0.17 * Math.max(0, side));
+      const r = Math.round(br * 0.62), g = Math.round(br * 0.72), bl = Math.round(br * 0.80);
+      const p00 = proj(A[0], A[1], bs), p10 = proj(B[0], B[1], bs);
+      const p11 = proj(B[0], B[1], hs[j]), p01 = proj(A[0], A[1], hs[i]);
+      rasterTri(p00, p10, p11, r, g, bl);
+      rasterTri(p00, p11, p01, r, g, bl);
+    }
+    // 屋根（凹形状対応の三角形分割。片流れは頂点高さで傾斜面に）
+    const rp = pts.map((p, i) => proj(p[0], p[1], hs[i]));
+    const br = 255 * (isShed(b) ? 0.92 : 0.98);
+    const r = Math.round(br * 0.62), g = Math.round(br * 0.72), bl = Math.round(br * 0.80);
+    for (const t of triangulatePoly(pts)) rasterTri(rp[t[0]], rp[t[1]], rp[t[2]], r, g, bl);
+    // 底面（軒裏。オーバーハングは下から見えるので描画。やや暗く）
+    if (bs > 0) {
+      const bp = pts.map(p => proj(p[0], p[1], bs));
+      const br2 = 255 * 0.6;
+      const r2 = Math.round(br2 * 0.62), g2 = Math.round(br2 * 0.72), bl2 = Math.round(br2 * 0.80);
+      for (const t of triangulatePoly(pts)) rasterTri(bp[t[0]], bp[t[1]], bp[t[2]], r2, g2, bl2);
+    }
+  }
+  // 稜線（Zバッファ照合による陰線処理）
+  const ER = 38, EG = 50, EB = 56;
+  for (const b of model.buildings) {
+    const pts = b.pts, hs = vertexHeights(b), bs = bldgBase(b);
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      rasterLine(proj(pts[i][0], pts[i][1], hs[i]), proj(pts[j][0], pts[j][1], hs[j]), ER, EG, EB, zEps);
+      rasterLine(proj(pts[i][0], pts[i][1], bs), proj(pts[j][0], pts[j][1], bs), ER, EG, EB, zEps);
+      rasterLine(proj(pts[i][0], pts[i][1], bs), proj(pts[i][0], pts[i][1], hs[i]), ER, EG, EB, zEps);
+    }
+  }
+  // 建物同士の交差線
+  // 壁（wallPts, 上端高さwallHs）×水平屋根(z)のクリップ線。壁上端がzに満たない区間は描かない
+  function drawWallRoof(wallPts, wallHs, roofPoly, z) {
+    for (let a = 0; a < wallPts.length; a++) {
+      const a2 = (a + 1) % wallPts.length;
+      const P = wallPts[a], Q = wallPts[a2];
+      const ts = [0, 1];
+      for (let c2 = 0; c2 < roofPoly.length; c2++) {
+        const t = segIntParam(P, Q, roofPoly[c2], roofPoly[(c2 + 1) % roofPoly.length]);
+        if (t != null) ts.push(t);
+      }
+      ts.sort((x, y) => x - y);
+      for (let k = 0; k + 1 < ts.length; k++) {
+        const t0 = ts[k], t1 = ts[k + 1];
+        if (t1 - t0 < 1e-6) continue;
+        const tm = (t0 + t1) / 2;
+        if (!pointInPoly([P[0] + (Q[0] - P[0]) * tm, P[1] + (Q[1] - P[1]) * tm], roofPoly)) continue;
+        if (wallHs[a] + (wallHs[a2] - wallHs[a]) * tm < z) continue; // 壁がzより低い区間
+        rasterLine(
+          proj(P[0] + (Q[0] - P[0]) * t0, P[1] + (Q[1] - P[1]) * t0, z),
+          proj(P[0] + (Q[0] - P[0]) * t1, P[1] + (Q[1] - P[1]) * t1, z),
+          ER, EG, EB, zEps * 1.5);
+      }
+    }
+  }
+  for (let i = 0; i < model.buildings.length; i++) {
+    for (let j = i + 1; j < model.buildings.length; j++) {
+      const A = model.buildings[i], B = model.buildings[j];
+      const hsA = vertexHeights(A), hsB = vertexHeights(B);
+      // 壁×壁 → 鉛直交差線（上端は両壁の交点位置での高さの低い方）
+      for (let a = 0; a < A.pts.length; a++) {
+        const a2 = (a + 1) % A.pts.length;
+        const P = A.pts[a], Q = A.pts[a2];
+        for (let c2 = 0; c2 < B.pts.length; c2++) {
+          const c3 = (c2 + 1) % B.pts.length;
+          const R = B.pts[c2], S = B.pts[c3];
+          const t = segIntParam(P, Q, R, S);
+          if (t == null) continue;
+          const u = segIntParam(R, S, P, Q);
+          const hA = hsA[a] + (hsA[a2] - hsA[a]) * t;
+          const hB = (u == null) ? Math.min(...hsB) : hsB[c2] + (hsB[c3] - hsB[c2]) * u;
+          const X = [P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t];
+          const zBot = Math.max(bldgBase(A), bldgBase(B)); // 交差線の下端は高い方の下端
+          const zTop = Math.min(hA, hB);
+          if (zTop > zBot) rasterLine(proj(X[0], X[1], zBot), proj(X[0], X[1], zTop), ER, EG, EB, zEps * 1.5);
+        }
+      }
+      // 壁×屋根 → 水平クリップ線（屋根が水平＝フラットの場合のみ。片流れ屋根との交差線は省略）
+      if (!isShed(B) && A.height > B.height) drawWallRoof(A.pts, hsA, B.pts, B.height);
+      if (!isShed(A) && B.height > A.height) drawWallRoof(B.pts, hsB, A.pts, A.height);
+    }
+  }
+  ctx3.putImageData(img, 0, 0);
+  // 高さラベル（上段: Z=0からの高さ / 下段: 測定面からの高さ）
+  ctx3.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx3.textAlign = "center";
+  const hmL = parseFloat($("setHm").value) || 0;
+  for (const b of model.buildings) {
+    const c = centroid(b.pts);
+    const s = proj(c[0], c[1], b.height);
+    const sx = s[0] / dpr, sy = s[1] / dpr;
+    ctx3.font = "bold 11px sans-serif"; ctx3.fillStyle = "#c62828";
+    ctx3.fillText(`${b.name} H=${heightLabelFull(b)}`, sx, sy - 18);
+    ctx3.font = "10px sans-serif";
+    ctx3.fillText(`(${heightLabel(b, hmL)})`, sx, sy - 6);
+  }
+  // 真北方向
+  {
+    const th = parseFloat($("setNorth").value || "0") * RAD;
+    const N = [Math.sin(th), Math.cos(th)];
+    const Hc = H / dpr;
+    const o = [34, Hc - 30];
+    const rx = N[0] * cyaw + N[1] * syaw;
+    const ry = -N[0] * syaw + N[1] * cyaw;
+    const ux = rx, uy = -ry * sp2;
+    const L2 = Math.hypot(ux, uy) || 1;
+    ctx3.strokeStyle = "#c62828"; ctx3.lineWidth = 2;
+    ctx3.beginPath();
+    ctx3.moveTo(o[0], o[1]);
+    ctx3.lineTo(o[0] + ux / L2 * 20, o[1] + uy / L2 * 20);
+    ctx3.stroke();
+    ctx3.fillStyle = "#c62828"; ctx3.font = "bold 11px sans-serif"; ctx3.textAlign = "center";
+    ctx3.fillText("N", o[0] + ux / L2 * 28, o[1] + uy / L2 * 28 + 4);
+  }
+}
+let d3drag = null;
+cv3.addEventListener("pointerdown", e => {
+  // 右下隅18pxはリサイズグリップ用に回転ドラッグを開始しない
+  const rr = $("view3d").getBoundingClientRect();
+  if (rr.right - e.clientX < 18 && rr.bottom - e.clientY < 18) return;
+  if (e.button !== 0 && e.button !== 1) return; // 左=回転 / 中=パン のみ
+  e.preventDefault(); // 中ボタンのオートスクロール抑止
+  try { cv3.setPointerCapture(e.pointerId); } catch (err) { }
+  d3drag = { op: e.button === 1 ? "pan" : "orbit", x: e.clientX, y: e.clientY, yaw: v3.yaw, pitch: v3.pitch, panX: v3.panX, panY: v3.panY };
+  cv3.style.cursor = e.button === 1 ? "move" : "grabbing";
+});
+cv3.addEventListener("pointermove", e => {
+  if (!d3drag) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (d3drag.op === "pan") {
+    // 中ボタンドラッグでパン（proj内オフセットはデバイスpx）
+    v3.panX = d3drag.panX + (e.clientX - d3drag.x) * dpr;
+    v3.panY = d3drag.panY + (e.clientY - d3drag.y) * dpr;
+  } else {
+    v3.yaw = d3drag.yaw - (e.clientX - d3drag.x) * 0.012; // ドラッグ方向に手前の面が追従（グラブ回転）
+    v3.pitch = Math.max(0.08, Math.min(1.5, d3drag.pitch + (e.clientY - d3drag.y) * 0.01));
+  }
+  render3D();
+});
+cv3.addEventListener("pointerup", () => { d3drag = null; cv3.style.cursor = "grab"; });
+cv3.addEventListener("wheel", e => {
+  e.preventDefault();
+  v3.zoom = Math.max(0.2, Math.min(10, v3.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  render3D();
+}, { passive: false });
+
+// ---------------- 自動保存 ----------------
+let saveTimer = null;
+function saveLocal() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem("hikage-tool-v1", projectJSON()); } catch (e) { }
+  }, 400);
+}
+(function init() {
+  // 起動時は常に白紙の状態（保存したプロジェクトは「開く」ボタンから読み込み）
+  window.addEventListener("resize", resize);
+  window.addEventListener("resize", () => { if (v3.visible) { resize3D(); render3D(); } }); // 3Dビューも再スケーリング
+  resize();
+  renderShapeList();
+  renderResults();
+  setMode("drawSite"); // 起動時は敷地境界線の入力モード
+})();
+
+// デバッグ用フック
+window.__app = { model, view, dxf, v3, runCalc, parseDXF, sunPos, shadowPolysAt, marchingSquares, render, render3D, zoomFit, loadProject, vertexHeights, clipByHeight, isShed, roofCapable, normalizeRoof, shedEdgeOK, edgesParallel, snapGroupOffset, bldgBase, heightLabelFull, get calc() { return calc; } };
+</script>
+</body>
+</html>
