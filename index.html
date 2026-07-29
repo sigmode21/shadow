@@ -264,7 +264,7 @@
           ・<b>頂点（複数選択時は破線ボックスの四隅）の外側リングをドラッグで自由回転</b>（Shiftで15°刻み）<br>
           ・<b>複数選択の破線ボックスの四隅をドラッグ</b>で群ごと相似拡大縮小<br>
           ・角度を指定した回転・削除は「編集」セクションから<br>
-          ・<b>矩形・正多角形は頂点編集不可</b>: 頂点ドラッグ=相似拡大縮小（比維持） / 辺ドラッグ=1方向拡大縮小<br>
+          ・<b>矩形・正多角形は頂点編集不可</b>: 頂点ドラッグ=相似拡大縮小（比維持） / 矩形の辺ドラッグ=1方向拡大縮小（正多角形の辺ドラッグは移動）<br>
           ・図形ドラッグで全体移動 / <b>Ctrl+ドラッグで建物を複写</b><br>
           ・Ctrl+Zで元に戻す / <b>Ctrl+Y（Ctrl+Shift+Z）でやり直す</b>（入力欄にフォーカスがあってもEsc・Ctrl+Zは有効）<br>
           ・計算後、「表示」の<b>時刻表示=単一時刻</b>＋スライダーで1時刻の影だけを表示（再計算不要）<br>
@@ -1480,6 +1480,28 @@ function dimLabel(a, b, txt) {
   ctx.fillStyle = "#d81b60";
   ctx.fillText(t, mx, my + 3);
 }
+// 画面座標(sx,sy)にラベルを表示（回転角・スケール率などのライブ表示用）
+function screenLabel(sx, sy, txt, color) {
+  ctx.font = "bold 12px sans-serif";
+  const w = ctx.measureText(txt).width;
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillRect(sx - w / 2 - 4, sy - 9, w + 8, 17);
+  ctx.textAlign = "center";
+  ctx.fillStyle = color || "#6a1b9a";
+  ctx.fillText(txt, sx, sy + 3);
+}
+// 固定形状（矩形/正多角形）の伸びる辺の寸法をライブ表示
+function labelFixedDims(s) {
+  if (s.kind === "rect" && s.pts.length === 4) {
+    dimLabel(s.pts[0], s.pts[1]); // 幅
+    dimLabel(s.pts[1], s.pts[2]); // 奥行
+  } else if (s.kind === "polyN") {
+    const c = centroid(s.pts);
+    dimLabel(c, s.pts[0], "R=" + fmt(dist(c, s.pts[0]), 2) + "m"); // 外接半径
+  } else {
+    for (let i = 0; i < s.pts.length; i++) dimLabel(s.pts[i], s.pts[(i + 1) % s.pts.length]);
+  }
+}
 // 時刻日影の表示フィルタ（全時刻 / 単一時刻）。calc.hourlyのインデックスを受けて描画するかを返す
 // 単一時刻モードでは30分線チェックの影響を受けず、選択した1時刻のみを描く
 function hourVisible() {
@@ -2040,6 +2062,18 @@ function render() {
     dimLabel(shd.pts[(selection.vi + n - 1) % n], shd.pts[selection.vi]);
     dimLabel(shd.pts[selection.vi], shd.pts[(selection.vi + 1) % n]);
   }
+  // 回転ドラッグ中: 回転角をライブ表示（回転中心の少し上）
+  if (drag && drag.type === "rotate") {
+    const s = w2s(drag.center);
+    screenLabel(s[0], s[1] - 24, `${fmt(drag.deg || 0, 1)}°`, "#6a1b9a");
+  }
+  // 拡大縮小ドラッグ中: 伸びる辺の寸法をライブ表示
+  if (drag && (drag.type === "scaleV" || drag.type === "scaleE") && drag.s) {
+    labelFixedDims(drag.s);
+  } else if (drag && drag.type === "boxScale" && drag.objs) {
+    const bb = bboxOf(drag.objs.map(s => s.pts));
+    if (bb) { const s = w2s([(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2]); screenLabel(s[0], s[1], `${fmt((drag.k || 1) * 100, 1)}%`, "#00695c"); }
+  }
   // 複写・移動中: 基点からの距離
   if (mode === "op" && opState && opState.base) {
     const cur = hoverSnap ? hoverSnap.pt : mouseWorld;
@@ -2525,7 +2559,8 @@ function hoverCursor(wp) {
       const c = centroid(s.pts), p = s.pts[h.vi];
       return resizeCursorFor([p[0] - c[0], p[1] - c[1]]);
     }
-    if (h.hit === "edge") return resizeCursorFor(edgeOutNormal(s.pts, h.edge[0]));
+    // 辺ドラッグ＝1方向拡大縮小は矩形のみ（正多角形は正多角形性を保つため辺ドラッグは移動）
+    if (h.hit === "edge" && s.kind === "rect") return resizeCursorFor(edgeOutNormal(s.pts, h.edge[0]));
   }
   return "move";
 }
@@ -2909,8 +2944,9 @@ cv.addEventListener("pointerdown", e => {
                r0: dist(hitShape.pts[hit.vi], c), moved: false };
       // ドラッグ中もホバー時と同じカーソル（図心から頂点への向き）
       cv.style.cursor = resizeCursorFor([hitShape.pts[hit.vi][0] - c[0], hitShape.pts[hit.vi][1] - c[1]]);
-    } else if (hit.hit === "edge" && fixed && alreadySel && selBldgs.length <= 1) {
-      // 固定形状の辺ドラッグ = 辺の法線方向のみ拡大縮小（反対側を固定、アスペクト比は変わる）
+    } else if (hit.hit === "edge" && hitShape.kind === "rect" && alreadySel && selBldgs.length <= 1) {
+      // 矩形の辺ドラッグ = 辺の法線方向のみ拡大縮小（反対側を固定、アスペクト比は変わる）
+      // ※正多角形は正多角形性を保つため辺ドラッグの1方向変形を禁止（頂点ドラッグの相似変形のみ）
       const wasSingleSel = selection && selection.kind === "bldg" && selection.index === hit.index && selBldgs.length <= 1;
       setSingleSel(hit.kind, hit.index);
       pushUndo();
